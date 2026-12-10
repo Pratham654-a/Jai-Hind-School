@@ -1,4 +1,8 @@
-import type { Grade, Subject } from "@/lib/catalog";
+"use client";
+
+import { useState } from "react";
+import type { AcademicSubject, Combination } from "@/lib/academic";
+import type { Grade } from "@/lib/catalog";
 import { grades, subjects } from "@/lib/catalog";
 import type { SchoolProfile } from "@/lib/school-auth";
 import { manageClass, manageRelationship, manageStudyPlan, publishAnnouncement, publishAssignment, submitAssignment } from "./actions";
@@ -6,10 +10,10 @@ import { manageClass, manageRelationship, manageStudyPlan, publishAnnouncement, 
 export type Classroom = { id: string; grade: Grade; name: string };
 export type Membership = { classroom_id: string; profile_id: string; role: "student" | "teacher" };
 export type ParentLink = { parent_id: string; student_id: string };
-export type Assignment = { id: string; classroom_id: string; title: string; instructions: string; subject: Subject; due_date: string };
+export type Assignment = { id: string; classroom_id: string; title: string; instructions: string; subject: AcademicSubject; due_date: string; combination_id?: string | null };
 export type Quiz = { assignment_id: string; question: string; options: string[] };
 export type Submission = { assignment_id: string; student_id: string; submitted_at: string; correct: boolean | null };
-export type StudyGoal = { id: string; user_id: string; title: string; study_date: string; done: boolean };
+export type StudyGoal = { id: string; user_id: string; title: string; study_date: string; done: boolean; subject?: AcademicSubject | null; combination_id?: string | null };
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="muted">{children}</p>;
@@ -66,17 +70,22 @@ function RemoveLink({ type, first, second, label }: { type: string; first: strin
   </form>;
 }
 
-export function SchoolAssignments({ classrooms, assignments, quizzes, submissions, people, profile }: {
+export function SchoolAssignments({ classrooms, assignments, quizzes, submissions, people, profile, offerings = [] }: {
   classrooms: Classroom[]; assignments: Assignment[]; quizzes: Quiz[]; submissions: Submission[];
-  people: SchoolProfile[]; profile: SchoolProfile;
+  people: SchoolProfile[]; profile: SchoolProfile; offerings?: Combination[];
 }) {
   const staff = profile.role === "teacher" || profile.role === "admin";
+  const [choice, setChoice] = useState("");
+  const selected = offerings.find(row => row.id === choice);
+  const assignable = selected ? classrooms.filter(room => room.grade === selected.grade) : classrooms;
   return <section className="panel workspace-card" id="assignments">
     <h2>School assignments and quizzes</h2>
     {staff && classrooms.length > 0 && <form className="editor-form" action={publishAssignment}>
       <label>Assignment title<input name="title" required maxLength={80} /></label>
-      <label>Classroom<select name="classroom">{classrooms.map(room => <option key={room.id} value={room.id}>Class {room.grade} · {room.name}</option>)}</select></label>
-      <label>Subject<select name="subject">{subjects.map(subject => <option key={subject}>{subject}</option>)}</select></label>
+      {offerings.length > 0 && <label>Assignment combination<select name="combination" value={choice} onChange={event => setChoice(event.target.value)}>
+        <option value="">Existing classroom assignment</option>{offerings.map(row => <option value={row.id} key={row.id}>{row.year} · {row.grade} · {row.label}</option>)}</select></label>}
+      <label>Classroom<select key={choice} name="classroom" required>{assignable.map(room => <option key={room.id} value={room.id}>Class {room.grade} · {room.name}</option>)}</select></label>
+      <label>Subject<select key={choice} name="subject" required>{(selected?.subjects ?? subjects).map(subject => <option key={subject}>{subject}</option>)}</select></label>
       <label>Due date<input name="due" type="date" required /></label>
       <label className="wide">Instructions<textarea name="instructions" required maxLength={1000} rows={2} /></label>
       <details className="wide revision"><summary>Add an optional graded quiz</summary>
@@ -86,7 +95,7 @@ export function SchoolAssignments({ classrooms, assignments, quizzes, submission
           <label>Correct answer<select name="answer">{[0, 1, 2].map(n => <option key={n} value={n}>Option {n + 1}</option>)}</select></label>
         </div>
       </details>
-      <div className="wide"><button className="button primary">Publish assignment</button></div>
+      <div className="wide"><button className="button primary" disabled={!assignable.length}>Publish assignment</button></div>
     </form>}
     {assignments.length ? <ul className="assignment-list">{assignments.map(item => {
       const results = submissions.filter(entry => entry.assignment_id === item.id);
@@ -108,16 +117,18 @@ export function SchoolAssignments({ classrooms, assignments, quizzes, submission
   </section>;
 }
 
-export function SchoolPlans({ goals, profile, people }: { goals: StudyGoal[]; profile: SchoolProfile; people: SchoolProfile[] }) {
+export function SchoolPlans({ goals, profile, people, combination }: { goals: StudyGoal[]; profile: SchoolProfile; people: SchoolProfile[]; combination?: Combination }) {
   const student = profile.role === "student";
   return <section className="panel workspace-card" id="plans"><h2>Study plans</h2>
     {student && <form className="editor-form" action={manageStudyPlan}>
       <label>Study goal<input name="title" required maxLength={100} /></label>
       <label>Study date<input name="date" type="date" required /></label>
+      {combination && <><input type="hidden" name="combination" value={combination.id} /><label>Study subject<select name="subject" required>
+        {combination.subjects.map(item => <option key={item}>{item}</option>)}</select></label></>}
       <div className="wide"><button className="button primary" name="operation" value="add">Add study goal</button></div>
     </form>}
     {goals.length ? <ul className="record-list">{goals.map(goal => <li key={goal.id}>
-      <div><strong>{goal.title}</strong><small>{!student && people.find(person => person.id === goal.user_id)?.display_name} · {goal.study_date} · {goal.done ? "Completed" : "Planned"}</small></div>
+      <div><strong>{goal.title}</strong><small>{!student && people.find(person => person.id === goal.user_id)?.display_name} · {goal.study_date}{goal.subject && ` · ${goal.subject}`} · {goal.done ? "Completed" : "Planned"}</small></div>
       {student && <form className="tab-row" action={manageStudyPlan}>
         <input type="hidden" name="id" value={goal.id} /><button className="button secondary" name="operation" value={goal.done ? "reopen" : "complete"}>{goal.done ? "Reopen" : "Complete"}</button>
         <button className="button secondary" name="operation" value="remove" aria-label={`Remove ${goal.title}`}>Remove</button>

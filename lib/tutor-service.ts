@@ -1,7 +1,7 @@
 import { tutorSafety, type TutorProvider, type TutorRequest } from "./tutor";
 
-type Access = "granted" | "unauthenticated" | "limited" | "unavailable";
-type Outcome = "completed" | "blocked-input" | "blocked-output" | "limited" | "unauthenticated" | "unavailable" | "provider-failed";
+type Access = "granted" | "unauthenticated" | "forbidden" | "limited" | "unavailable";
+type Outcome = "completed" | "blocked-input" | "blocked-output" | "limited" | "unauthenticated" | "forbidden" | "unavailable" | "provider-failed";
 
 export async function runTutor({
   payload, demo, live, authorize, log,
@@ -22,6 +22,7 @@ export async function runTutor({
       log(access);
       if (access === "limited") return Response.json({ error: "You reached the live tutor limit for this hour. Built-in mode remains available." },
         { status: 429, headers: { "Retry-After": String(3600 - Math.floor(Date.now() / 1000) % 3600) } });
+      if (access === "forbidden") return Response.json({ error: "This chapter is outside your academic scope." }, { status: 403 });
       if (access === "unauthenticated") return Response.json({ error: "School sign-in is required for the connected tutor." }, { status: 401 });
       return Response.json({ error: "The connected tutor is temporarily unavailable." }, { status: 503 });
     }

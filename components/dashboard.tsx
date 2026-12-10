@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ArrowRight, Bell, BookOpen, CalendarDays, ChartNoAxesCombined, ClipboardList, GraduationCap, LayoutDashboard, LogOut, Settings, Sparkles, Users } from "lucide-react";
 import { useState } from "react";
 import { grades, subjects, lessonKey, type Grade, type Role, type Subject } from "@/lib/catalog";
+import { defaultCombinations, type AcademicAttempt, type Combination, type Enrollment } from "@/lib/academic";
+import { AcademicProgress, AcademicWorkspace, academicCopy, demoTeaching, type Teaching } from "./academic-workspace";
 import { getChapter } from "@/lib/curriculum";
 import { profiles, summarize, type Progress, type StudyTask } from "@/lib/demo";
 import { messages, workspaceMessages, type Locale } from "@/lib/i18n";
@@ -17,7 +19,7 @@ import { DailyLearning, Onboarding, Reports } from "./insights";
 import { ThemeSwitch, useTheme } from "./preferences";
 
 const views = [
-  { id: "overview", icon: LayoutDashboard }, { id: "subjects", icon: BookOpen },
+  { id: "overview", icon: LayoutDashboard }, { id: "curriculum", icon: GraduationCap }, { id: "subjects", icon: BookOpen },
   { id: "assignments", icon: ClipboardList }, { id: "progress", icon: ChartNoAxesCombined },
   { id: "planner", icon: CalendarDays }, { id: "tutor", icon: Sparkles },
   { id: "classroom", icon: Users }, { id: "directory", icon: Settings }, { id: "school", icon: Bell },
@@ -25,10 +27,10 @@ const views = [
 type View = typeof views[number]["id"];
 
 const roleViews: Record<Role, readonly View[]> = {
-  student: ["overview", "subjects", "assignments", "progress", "planner", "tutor", "school"],
-  teacher: ["overview", "subjects", "assignments", "progress", "classroom", "school"],
-  parent: ["overview", "assignments", "progress", "planner", "school"],
-  admin: ["overview", "directory", "school"],
+  student: ["overview", "curriculum", "subjects", "assignments", "progress", "planner", "tutor", "school"],
+  teacher: ["overview", "curriculum", "subjects", "assignments", "progress", "classroom", "school"],
+  parent: ["overview", "curriculum", "assignments", "progress", "planner", "school"],
+  admin: ["overview", "curriculum", "directory", "school"],
 };
 
 export function Dashboard({ role, initialGrade, initialSubject, initialView, liveTutor }: {
@@ -45,7 +47,13 @@ export function Dashboard({ role, initialGrade, initialSubject, initialView, liv
   const [grade, setGrade] = useState(initialGrade);
   const [subject, setSubject] = useState<Subject>(initialSubject ?? "Mathematics");
   const [topic, setTopic] = useState(0);
-  const copy = { ...messages[locale], ...workspaceMessages[locale] };
+  const [combinations, setCombinations] = useDemoStore<Combination[]>("academic-offerings", defaultCombinations);
+  const [enrollment, setEnrollment] = useDemoStore<Enrollment | null>("academic-enrollment", null);
+  const [teaching, setTeaching] = useDemoStore<Teaching[]>("academic-teaching", demoTeaching);
+  const [academicAttempts] = useDemoStore<AcademicAttempt[]>("academic-attempts", []);
+  const enrolled = (role === "student" || role === "parent") ? combinations.find(item => item.id === enrollment?.combinationId) : undefined;
+  const relevantTasks = enrolled ? tasks.filter(task => task.combinationId === enrolled.id || (!task.combinationId && enrolled.grade === 8)) : tasks.filter(task => !task.combinationId);
+  const copy = { ...messages[locale], ...workspaceMessages[locale], curriculum: academicCopy[locale].curriculum };
   const profile = profiles[role];
   const summary = summarize(progress);
   const key = lessonKey(grade, subject);
@@ -84,7 +92,7 @@ export function Dashboard({ role, initialGrade, initialSubject, initialView, liv
     { label: "Quizzes mastered", value: summary.mastered, icon: ChartNoAxesCombined },
     { label: "Quiz attempts", value: summary.attempts, icon: GraduationCap },
   ];
-  const assignmentProps = { role, school, grade, submissions, updateSchool: setSchool, updateSubmissions: setSubmissions };
+  const assignmentProps = { role, school, grade, submissions, updateSchool: setSchool, updateSubmissions: setSubmissions, combination: enrolled, combinations, teaching };
 
   return <div className="dashboard theme-surface" data-theme={theme}>
     <header className="site-header"><div className="page-width topbar">
@@ -106,16 +114,24 @@ export function Dashboard({ role, initialGrade, initialSubject, initialView, liv
           {view === "overview" && <p>Fictional demo profiles. Activity stays in this browser and is shared between demo roles.</p>}
         </header>
         {view === "overview" && <Onboarding role={role} locale={locale} />}
+        {view === "overview" && role === "student" && <Card title={enrolled ? `Class ${enrolled.grade} · ${enrolled.stream} · ${enrolled.label}` : "Choose your curriculum"}>
+          <p>{enrolled ? enrolled.subjects.join(" · ") : "Choose your class and an approved combination to personalize lessons, assignments and study planning."}</p>
+          <button className="button secondary" onClick={() => selectView("curriculum")}>{enrolled ? "Open enrolled curriculum" : "Set up enrollment"}</button>
+        </Card>}
+        {(view === "overview" || view === "progress") && enrolled && <Card title="Enrolled subject performance"><AcademicProgress combination={enrolled} attempts={academicAttempts} /></Card>}
+        {(view === "curriculum" || (role === "student" && enrolled && (view === "subjects" || view === "tutor"))) &&
+          <AcademicWorkspace key={view} role={role} locale={locale} combinations={combinations} enrollment={enrollment} updateEnrollment={setEnrollment}
+            teaching={teaching} updateCombinations={setCombinations} updateTeaching={setTeaching} initialMode={view === "tutor" ? "tutor" : "lesson"} />}
         {(view === "overview" || view === "progress") &&
           <div className="stat-grid">{stats.map(({ label, value, icon: Icon }, index) => <article className="panel stat" key={label}><span className={`subject-icon tone-${index}`}><Icon size={21} aria-hidden="true" /></span><strong>{value}</strong><span>{label}</span></article>)}</div>}
         {view === "overview" && <div className="workspace-stack">
           {role === "student" && <>
-            <section className="resume"><div><p className="eyebrow">CLASS {grade} · {subject.toUpperCase()}</p><h2>{chapter.title}</h2><p>Review the concept, then try a worked example and quiz.</p></div><button className="button primary" onClick={() => selectView("subjects")}>Open lesson <ArrowRight size={17} /></button><Image className="resume-art" src="/school-study.webp" alt="" width={180} height={112} /></section>
+            {!enrolled && <section className="resume"><div><p className="eyebrow">CLASS {grade} · {subject.toUpperCase()}</p><h2>{chapter.title}</h2><p>Review the concept, then try a worked example and quiz.</p></div><button className="button primary" onClick={() => selectView("subjects")}>Open lesson <ArrowRight size={17} /></button><Image className="resume-art" src="/school-study.webp" alt="" width={180} height={112} /></section>}
             <DailyLearning activity={activity} locale={locale} /><Assignments {...assignmentProps} compact />
           </>}
           {role === "teacher" && <Card title="Class 8 demo roster" icon={<Users size={20} />}><ul className="record-list">{school.people.filter(person => person.grade === 8 && person.role === "student").map(person => <li key={person.id}><strong>{person.name}</strong><span>{person.id === "aarav" ? "Interactive demo profile" : "Sample profile"}</span></li>)}</ul><div className="tab-row"><button className="button primary" onClick={() => selectView("subjects")}>Preview lessons <ArrowRight size={17} /></button><button className="button secondary" onClick={() => selectView("classroom")}>Manage classroom</button></div></Card>}
           {role === "parent" && <>
-            <Card title="Aarav’s study goals"><p>{tasks.filter(task => task.done).length} of {tasks.length} completed.</p><button className="button primary" onClick={() => selectView("planner")}>View study planner <ArrowRight size={17} /></button></Card>
+            <Card title="Aarav’s study goals"><p>{relevantTasks.filter(task => task.done).length} of {relevantTasks.length} completed.</p><button className="button primary" onClick={() => selectView("planner")}>View study planner <ArrowRight size={17} /></button></Card>
             <Assignments {...assignmentProps} />
           </>}
           {role === "admin" && <Card title="School administration"><p>Manage the fictional school directory and publish updates to the demo community.</p><div className="tab-row"><button className="button primary" onClick={() => selectView("directory")}>Manage directory</button><button className="button secondary" onClick={() => selectView("school")}>Open school life</button></div></Card>}
@@ -131,12 +147,12 @@ export function Dashboard({ role, initialGrade, initialSubject, initialView, liv
             })))}</ul>}
           </Card>
         </div>}
-        {(view === "subjects" || view === "tutor") && <div className="filters">
+        {!enrolled && (view === "subjects" || view === "tutor") && <div className="filters">
           <label><span lang={locale}>{copy.class}</span><select value={grade} onChange={event => { setGrade(Number(event.target.value) as Grade); setTopic(0); }}>{grades.map(level => <option key={level} value={level}>{copy.class} {level}</option>)}</select></label>
           <label><span lang={locale}>{copy.subjects}</span><select value={subject} onChange={event => { setSubject(event.target.value as Subject); setTopic(0); }}>{subjects.map(name => <option key={name}>{name}</option>)}</select></label>
           {view === "tutor" && <label>Chapter topic<select value={topic} onChange={event => setTopic(Number(event.target.value))}>{chapter.topics.map((entry, index) => <option key={entry.id} value={index}>{entry.title}</option>)}</select></label>}
         </div>}
-        {view === "subjects" && <>
+        {!enrolled && view === "subjects" && <>
           <div className="subject-grid dashboard-subjects" aria-label="Select a subject">{subjects.map((name, index) => {
             const Icon = subjectIcons[name];
             return <button key={name} className="panel subject-choice" aria-pressed={name === subject} onClick={() => { setSubject(name); setTopic(0); }}><span className={`subject-icon tone-${index}`}><Icon size={21} aria-hidden="true" /></span><strong>{name}</strong><small aria-hidden="true">{subjectDescriptions[name]}</small></button>;
@@ -146,15 +162,15 @@ export function Dashboard({ role, initialGrade, initialSubject, initialView, liv
           <LessonPanel key={topicKey} grade={grade} subject={subject} topic={topic} read={progress[topicKey]?.read ?? false} preview={role === "teacher"}
             onRead={() => record("read")} onAttempt={correct => record("quiz", correct)} />
         </>}
-        {view === "planner" && <Planner tasks={tasks} update={setTasks} readOnly={role === "parent"} />}
-        {view === "tutor" && <Tutor key={topicKey} grade={grade} subject={subject} topic={topic} locale={locale} liveAvailable={liveTutor} />}
+        {view === "planner" && <Planner tasks={relevantTasks} update={setTasks} readOnly={role === "parent"} combination={enrolled} />}
+        {!enrolled && view === "tutor" && <Tutor key={topicKey} grade={grade} subject={subject} topic={topic} locale={locale} liveAvailable={liveTutor} />}
         {view === "assignments" && <>
-          {role === "student" && <div className="filters"><label>Assignment class<select value={grade} onChange={event => { setGrade(Number(event.target.value) as Grade); setTopic(0); }}>{grades.map(level => <option key={level} value={level}>Class {level}</option>)}</select></label></div>}
+          {role === "student" && !enrolled && <div className="filters"><label>Assignment class<select value={grade} onChange={event => { setGrade(Number(event.target.value) as Grade); setTopic(0); }}>{grades.map(level => <option key={level} value={level}>Class {level}</option>)}</select></label></div>}
           <Assignments {...assignmentProps} />
         </>}
         {view === "classroom" && <Directory school={school} update={setSchool} teacher />}
         {view === "directory" && <Directory school={school} update={setSchool} />}
-        {view === "school" && <SchoolLife school={school} role={role} grade={role === "parent" ? 8 : grade} update={setSchool} />}
+        {view === "school" && <SchoolLife school={school} role={role} grade={enrolled?.grade ?? (role === "parent" ? 8 : grade)} update={setSchool} />}
       </main>
     </div>
   </div>;

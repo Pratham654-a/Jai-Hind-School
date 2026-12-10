@@ -1,3 +1,4 @@
+import type { AcademicSubject } from "./academic";
 import type { Role } from "./catalog";
 
 export const profiles = {
@@ -7,7 +8,7 @@ export const profiles = {
   admin: { name: "Anjali Deshmukh", detail: "Demo school administrator" },
 } satisfies Record<Role, { name: string; detail: string }>;
 
-export type StudyTask = { id: string; title: string; date: string; done: boolean };
+export type StudyTask = { id: string; title: string; date: string; done: boolean; subject?: AcademicSubject; combinationId?: string };
 export type Progress = Record<string, { read: boolean; attempts: number; correct: boolean }>;
 
 export function summarize(progress: Progress) {

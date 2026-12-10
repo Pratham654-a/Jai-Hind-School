@@ -1,9 +1,10 @@
+import type { AcademicSubject } from "./academic";
 import { grades, subjects, lessonKey, type Grade, type Subject } from "./catalog";
 import { getChapter } from "./curriculum";
 import type { Progress } from "./demo";
 
 export type Activity = { id: string; date: string; grade: Grade; subject: Subject; topic: number; kind: "read" | "quiz"; correct?: boolean };
-export type Assignment = { id: string; title: string; grade: Grade; subject: Subject; due: string; instructions: string; quiz?: { question: string; options: string[]; answer: number } };
+export type Assignment = { id: string; title: string; grade: Grade; subject: AcademicSubject; combinationId?: string; due: string; instructions: string; quiz?: { question: string; options: string[]; answer: number } };
 export type Submission = { date: string; correct?: boolean };
 export type Person = { id: string; name: string; grade: Grade; role: "student" | "teacher" };
 export type Notice = { id: string; title: string; body: string; date: string };

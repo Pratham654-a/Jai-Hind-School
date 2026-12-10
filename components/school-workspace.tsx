@@ -2,36 +2,45 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Bell, CalendarDays, ChevronLeft, ChevronRight, Clock3, Plus, Trash2 } from "lucide-react";
-import { grades, subjects, type Grade, type Role, type Subject } from "@/lib/catalog";
+import { grades, subjects, type Grade, type Role } from "@/lib/catalog";
 import { dateKey, newId, type Assignment, type Notice, type School, type Submission } from "@/lib/school";
+import type { AcademicSubject, Combination } from "@/lib/academic";
+import type { Teaching } from "./academic-workspace";
 import { useDemoStore } from "./use-demo-store";
 
 export type Update<T> = (value: T | ((current: T) => T)) => void;
 const classOptions = (values: readonly Grade[]) => values.map(level => <option key={level} value={level}>Class {level}</option>);
-const subjectOptions = (values: readonly Subject[]) => values.map(subject => <option key={subject}>{subject}</option>);
+const subjectOptions = (values: readonly AcademicSubject[]) => values.map(subject => <option key={subject}>{subject}</option>);
 const value = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 
 export function Card({ title, children, icon }: { title: string; children: ReactNode; icon?: ReactNode }) {
   return <section className="panel workspace-card"><h2>{icon}{title}</h2>{children}</section>;
 }
 
-export function Assignments({ role, school, grade, submissions, updateSchool, updateSubmissions, compact = false }: {
+export function Assignments({ role, school, grade, submissions, updateSchool, updateSubmissions, compact = false, combination, combinations = [], teaching = [] }: {
   role: Role; school: School; grade: Grade; submissions: Record<string, Submission>;
-  updateSchool: Update<School>; updateSubmissions: Update<Record<string, Submission>>; compact?: boolean;
+  updateSchool: Update<School>; updateSubmissions: Update<Record<string, Submission>>; compact?: boolean; combination?: Combination; combinations?: Combination[]; teaching?: Teaching[];
 }) {
   const [createQuiz, setCreateQuiz] = useState(false);
   const [error, setError] = useState("");
+  const [scope, setScope] = useState("");
+  const offerings = combinations.filter(row => teaching.some(item => item.combinationId === row.id && row.subjects.includes(item.subject)));
+  const audience = offerings.find(item => item.id === scope);
+  const assignedSubjects = audience ? audience.subjects.filter(subject => teaching.some(item => item.combinationId === audience.id && item.subject === subject)) : school.subjects;
   const items = school.assignments
-    .filter(item => role === "teacher" || item.grade === (role === "parent" ? 8 : grade))
+    .filter(item => role === "teacher" ? (!item.combinationId || teaching.some(row => row.combinationId === item.combinationId && row.subject === item.subject)) :
+      combination ? item.grade === combination.grade && combination.subjects.includes(item.subject) && (!item.combinationId || item.combinationId === combination.id) :
+        !item.combinationId && item.grade === (role === "parent" ? 8 : grade))
     .sort((a, b) => a.due.localeCompare(b.due));
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
     const item: Assignment = {
-      id: newId(), title: value(data, "title"), grade: Number(data.get("grade")) as Grade,
-      subject: value(data, "subject") as Subject, due: value(data, "due"), instructions: value(data, "instructions"),
+      id: newId(), title: value(data, "title"), grade: audience?.grade ?? Number(data.get("grade")) as Grade,
+      subject: value(data, "subject") as AcademicSubject, combinationId: audience?.id, due: value(data, "due"), instructions: value(data, "instructions"),
     };
+    if (!assignedSubjects.includes(item.subject)) return;
     if (!item.title || !item.instructions) { setError("Enter a title and instructions."); return; }
     if (createQuiz) {
       const question = value(data, "question");
@@ -50,8 +59,10 @@ export function Assignments({ role, school, grade, submissions, updateSchool, up
     {role === "teacher" && !compact && <Card title="Create assignment or quiz" icon={<Plus size={20} />}>
       {school.classes.length > 0 && school.subjects.length > 0 ? <form className="editor-form" onSubmit={create}>
         <label>Assignment title<input name="title" required maxLength={80} /></label>
-        <label>Class<select name="grade" defaultValue={school.classes.includes(8) ? 8 : school.classes[0]}>{classOptions(school.classes)}</select></label>
-        <label>Subject<select name="subject">{subjectOptions(school.subjects)}</select></label>
+        {offerings.length > 0 && <label>Assignment audience<select value={scope} onChange={event => setScope(event.target.value)}><option value="">Existing class roster</option>
+          {offerings.map(row => <option key={row.id} value={row.id}>{row.year} · Class {row.grade} · {row.label}</option>)}</select></label>}
+        {!audience && <label>Class<select name="grade" defaultValue={school.classes.includes(8) ? 8 : school.classes[0]}>{classOptions(school.classes)}</select></label>}
+        <label>Subject<select key={audience?.id ?? "legacy"} name="subject">{subjectOptions(assignedSubjects)}</select></label>
         <label>Due date<input name="due" required type="date" /></label>
         <label className="wide">Instructions<textarea name="instructions" required maxLength={350} rows={2} /></label>
         <label className="wide check-label"><input type="checkbox" checked={createQuiz} onChange={e => setCreateQuiz(e.target.checked)} /> Include a graded quiz</label>

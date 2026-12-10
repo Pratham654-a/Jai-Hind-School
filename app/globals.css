@@ -327,3 +327,7 @@ meter::-webkit-meter-optimum-value { background: var(--primary); }
 .sign-in-card { max-width: 460px; margin-top: 18px; }
 .record-list .school-room { display: grid; grid-template-columns: minmax(0, 1fr); }
 #classes, #assignments, #announcements, #progress, #plans, #curriculum, #usage { scroll-margin-top: 16px; }
+
+.academic-options { display: grid; gap: .35rem 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); margin-block: .65rem; }
+.academic-draft { display: grid; gap: .35rem; margin-block: .65rem; }
+.academic-draft textarea { width: 100%; border: 1px solid var(--line); border-radius: .55rem; padding: .6rem; }

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { SchoolAcademic, type SchoolAttempt, type SchoolBookmark, type SchoolEnrollment, type SchoolMock, type SchoolTeaching } from "./academic";
+import type { Combination } from "@/lib/academic";
 import { Brand } from "@/components/ui";
 import { Tutor } from "@/components/learning-tools";
 import { grades, subjects, type Grade, type Subject } from "@/lib/catalog";
@@ -43,18 +45,32 @@ export default async function SchoolPage({ searchParams }: {
   const student = profile.role === "student";
   const chapter = getChapter(grade, subject);
   const selected = chapter.topics[topic];
-  const [rooms, people, memberships, links, assignments, progress, goals, announcements, usage] = await Promise.all([
+  const [rooms, people, memberships, links, assignments, progress, goals, announcements, usage, offerings, enrollments, teaching, attempts, bookmarks, mocks] = await Promise.all([
     client.from("classrooms").select("id, grade, name").order("grade").order("name").limit(100).returns<Classroom[]>(),
     client.from("school_profiles").select("id, school_id, display_name, role").order("display_name").limit(200).returns<SchoolProfile[]>(),
     client.from("classroom_members").select("classroom_id, profile_id, role").limit(500).returns<Membership[]>(),
     admin ? client.from("parent_students").select("parent_id, student_id").limit(500).returns<ParentLink[]>() : null,
-    client.from("school_assignments").select("id, classroom_id, title, instructions, subject, due_date, school_quizzes(assignment_id, question, options), assignment_submissions(assignment_id, student_id, submitted_at, correct)").order("due_date").limit(100).returns<AssignmentWithResults[]>(),
+    client.from("school_assignments").select("id, classroom_id, title, instructions, subject, due_date, combination_id, school_quizzes(assignment_id, question, options), assignment_submissions(assignment_id, student_id, submitted_at, correct)").order("due_date").limit(100).returns<AssignmentWithResults[]>(),
     client.from("lesson_progress").select("user_id, grade, subject, topic, lesson_read, attempts, mastered").limit(500).returns<ProgressRecord[]>(),
-    student || profile.role === "parent" ? client.from("study_goals").select("id, user_id, title, study_date, done").order("study_date").limit(100).returns<StudyGoal[]>() : null,
+    student || profile.role === "parent" ? client.from("study_goals").select("id, user_id, title, study_date, done, subject, combination_id").order("study_date").limit(100).returns<StudyGoal[]>() : null,
     client.from("school_announcements").select("id, title, body, created_at").order("created_at", { ascending: false }).limit(100),
     admin ? client.rpc("school_tutor_usage").returns<Usage[]>() : null,
+    client.from("academic_combinations").select("id, label, year:academic_year, grade, stream, subjects").order("academic_year").order("grade").limit(150).returns<Combination[]>(),
+    client.from("academic_enrollments").select("student_id, combination_id").limit(200).returns<SchoolEnrollment[]>(),
+    staff ? client.from("academic_teaching").select("teacher_id, combination_id, subject").limit(500).returns<SchoolTeaching[]>() : null,
+    client.from("academic_attempts").select("id, student_id, combination_id, lesson_id, correct").order("created_at", { ascending: false }).limit(500).returns<SchoolAttempt[]>(),
+    student ? client.from("academic_bookmarks").select("combination_id, lesson_id").limit(500).returns<SchoolBookmark[]>() : null,
+    student || profile.role === "parent" ? client.from("academic_mocks").select("student_id, combination_id, score, total").order("created_at", { ascending: false }).limit(200).returns<SchoolMock[]>() : null,
   ]);
   const usageRows: Usage[] = Array.isArray(usage?.data) ? usage.data : [];
+  const combinations = offerings.data ?? [];
+  const enrolled = student ? combinations.find(item => item.id === enrollments.data?.find(row => row.student_id === profile.id)?.combination_id) : undefined;
+  const activeOfferings = combinations.flatMap(item => {
+    if (admin) return [item];
+    const assigned = item.subjects.filter(subject => teaching?.data?.some(row => row.teacher_id === profile.id && row.combination_id === item.id && row.subject === subject));
+    return assigned.length ? [{ ...item, subjects: assigned }] : [];
+  });
+  const academicFailed = [offerings, enrollments, teaching, attempts, bookmarks, mocks].some(result => result?.error);
   const failed = [rooms, people, memberships, links, assignments, progress, goals, announcements, usage].some(result => result?.error);
   return <div className="theme-surface">
     <header className="site-header"><div className="page-width topbar"><Brand /><div className="header-actions"><Link href="/demo" className="button secondary">Fictional demo</Link><form action={signOut}><button className="button secondary">Sign out</button></form></div></div></header>
@@ -66,13 +82,14 @@ export default async function SchoolPage({ searchParams }: {
         <a className="button secondary" href="#announcements">Announcements</a>
         <a className="button secondary" href="#progress">Progress</a>
         {(student || profile.role === "parent") && <a className="button secondary" href="#plans">Study plans</a>}
-        <a className="button secondary" href="#curriculum">Curriculum and tutor</a>
+        <a className="button secondary" href="#academic">Stream curriculum</a>
+        {!enrolled && <a className="button secondary" href="#curriculum">Sample curriculum and tutor</a>}
         {admin && <a className="button secondary" href="#usage">Tutor usage</a>}
       </nav>
       {status && Object.hasOwn(statuses, status) && <p className="onboarding" role="status">{statuses[status]}</p>}
       {failed ? <p role="alert">Some school records could not be loaded. Verify that the school database migrations are applied and try again.</p> : <>
         <SchoolClassrooms classrooms={rooms.data ?? []} people={people.data ?? []} memberships={memberships.data ?? []} links={links?.data ?? []} admin={admin} />
-        <SchoolAssignments classrooms={rooms.data ?? []} assignments={assignments.data ?? []} quizzes={(assignments.data ?? []).flatMap(item => item.school_quizzes ?? [])} submissions={(assignments.data ?? []).flatMap(item => item.assignment_submissions)} people={people.data ?? []} profile={profile} />
+        <SchoolAssignments classrooms={rooms.data ?? []} assignments={assignments.data ?? []} quizzes={(assignments.data ?? []).flatMap(item => item.school_quizzes ?? [])} submissions={(assignments.data ?? []).flatMap(item => item.assignment_submissions)} people={people.data ?? []} profile={profile} offerings={activeOfferings} />
         <SchoolAnnouncements items={announcements.data ?? []} staff={staff} />
         <section className="panel workspace-card" id="progress"><h2>Curriculum progress</h2>
           {progress.data?.length ? <ul className="record-list">{progress.data.map(item => <li key={`${item.user_id}:${item.grade}:${item.subject}:${item.topic}`}>
@@ -80,12 +97,16 @@ export default async function SchoolPage({ searchParams }: {
             <span>{item.lesson_read ? "Read" : "Unread"} · {item.attempts} attempts · {item.mastered ? "Mastered" : "In progress"}</span>
           </li>)}</ul> : <p>No visible progress has been recorded.</p>}
         </section>
-        {(student || profile.role === "parent") && <SchoolPlans goals={goals?.data ?? []} profile={profile} people={people.data ?? []} />}
+        {(student || profile.role === "parent") && <SchoolPlans goals={enrolled ? (goals?.data ?? []).filter(item => item.combination_id === enrolled.id || !item.combination_id) : goals?.data ?? []} profile={profile} people={people.data ?? []} combination={enrolled} />}
         {admin && <section className="panel workspace-card" id="usage"><h2>Connected tutor usage</h2><p>Reserved requests by UTC hour over the last seven days. No conversation text is stored in these counters.</p>
           {usageRows.length ? <ul className="record-list">{usageRows.map(row => <li key={row.bucket}><time dateTime={row.bucket}>{new Date(row.bucket).toISOString().slice(0, 16).replace("T", " ")} UTC</time><span>{row.requests} requests</span></li>)}</ul> : <p>No connected tutor requests recorded.</p>}
         </section>}
       </>}
-      <section className="panel workspace-card" id="curriculum"><h2>Sample curriculum</h2><p>Original sample lessons with incomplete syllabus coverage.</p>
+      {academicFailed ? <p id="academic" role="alert">Stream curriculum is unavailable. Apply the current database migrations.</p> :
+        <SchoolAcademic profile={profile} people={people.data ?? []} combinations={combinations} enrollments={enrollments.data ?? []}
+          teaching={teaching?.data ?? []} attempts={[...(attempts.data ?? [])].reverse()} bookmarks={bookmarks?.data ?? []}
+          mocks={[...(mocks?.data ?? [])].reverse()} locale={locale} liveAvailable={liveTutorAvailable()} />}
+      {!enrolled && <section className="panel workspace-card" id="curriculum"><h2>Sample curriculum</h2><p>Original sample lessons with incomplete syllabus coverage.</p>
         <form className="editor-form" action="/school">
           <label>Curriculum class<select name="grade" defaultValue={grade}>{grades.map(level => <option key={level}>{level}</option>)}</select></label>
           <label>Curriculum subject<select name="subject" defaultValue={subject}>{subjects.map(item => <option key={item}>{item}</option>)}</select></label>
@@ -104,7 +125,7 @@ export default async function SchoolPage({ searchParams }: {
           </form>
         </>}
         <Tutor key={`${grade}:${subject}:${topic}`} grade={grade} subject={subject} topic={topic} locale={locale} liveAvailable={liveTutorAvailable()} schoolSession />
-      </section>
+      </section>}
     </main>
   </div>;
 }

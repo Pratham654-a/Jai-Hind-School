@@ -41,6 +41,18 @@ export async function POST(request: Request) {
       const identity = await getSchoolIdentity(true);
       if (identity.status === "unavailable") return "unavailable";
       if (identity.status !== "authenticated") return "unauthenticated";
+      if (payload.academic) {
+        const scope = await identity.client.rpc("can_use_academic_tutor", {
+          p_grade: payload.grade, p_stream: payload.academic.stream, p_subject: payload.subject,
+        });
+        if (scope.error) return "unavailable";
+        if (!scope.data) return "forbidden";
+      } else if (identity.profile.role === "student") {
+        const enrollment = await identity.client.from("academic_enrollments").select("combination_id")
+          .eq("student_id", identity.profile.id).maybeSingle();
+        if (enrollment.error) return "unavailable";
+        if (enrollment.data) return "forbidden";
+      }
       const reservation = await identity.client.rpc("reserve_school_tutor_request");
       if (reservation.error) return "unavailable";
       return reservation.data === true ? "granted" : "limited";

@@ -2,7 +2,7 @@
 
 Batches 1–3 were implemented on `feat/jai-hind-learning` for the Jai-Hind-School repository. The project uses original sample content and fictional profiles. No batch required paid services or a public deployment.
 
-## Batch 1 · Learning prototype · `986b1a7`
+## Batch 1 · Learning prototype · `6b71bb3`
 
 - Built a responsive landing page, fictional demo sign-in, and student, teacher, and parent dashboards.
 - Added Classes 5–12 and four sample subjects, chapter lessons, worked examples, quizzes, progress tracking, a study planner, and a built-in tutor.
@@ -10,7 +10,7 @@ Batches 1–3 were implemented on `feat/jai-hind-learning` for the Jai-Hind-Scho
 - Verified lint, the production build, 5 Node tests, and 6 desktop and mobile Playwright tests. The browser suite included automated accessibility checks.
 - Used browser storage for the demo. The external model adapter was exercised with a mocked response.
 
-## Batch 2 · Interactive school demo · `6209bb5`
+## Batch 2 · Interactive school demo · `9794ad8`
 
 - Redesigned the interface with new branding and illustrations, responsive layouts, light and dark modes, and onboarding for four fictional roles.
 - Structured the curriculum by class, subject, chapter, and topic. Added revision notes, targeted practice based on recent misses, daily goals, streaks, achievements, and subject reports.
@@ -19,7 +19,7 @@ Batches 1–3 were implemented on `feat/jai-hind-learning` for the Jai-Hind-Scho
 - Verified lint, the production build, 9 Node tests, and 16 desktop and mobile Playwright tests. Automated accessibility scans covered selected light and dark screens. Seven routes fit a 320-pixel viewport without horizontal overflow.
 - Verified the interactive school workflows using fictional browser-local records. The external tutor adapter still used a mocked provider.
 
-## Batch 3 · Authenticated backend and tutor · `df8ef73`
+## Batch 3 · Authenticated backend and tutor · `8002223`
 
 - Audited the original browser-only role picker and learner-owned migration. Kept the demo intact and added a separate authenticated `/school` workspace.
 - Added Supabase Auth with HttpOnly cookies, database-assigned roles, school-scoped row-level security, teacher–class membership, and parent–student links.
@@ -44,4 +44,15 @@ Codex assisted with implementation, tests, SQL and authorization review, trouble
 
 ## Backup status
 
-The pre-push audit found no Gitleaks matches in tracked files or reachable history. Secret-bearing dotenv files are ignored and the blank-value configuration template is tracked. The audit identified a personal email in author and committer metadata on the three unpublished batch commits. The remote backup is on hold pending a decision about that metadata. The address itself is omitted from this log.
+The pre-push audit found no Gitleaks matches in tracked files or reachable history. Secret-bearing dotenv files are ignored and the blank-value configuration template is tracked. The audit identified a personal email in author and committer metadata on the three unpublished batch commits. The three unpublished batch commits were subsequently rewritten with the approved GitHub no-reply address, checked for identical trees and messages, and pushed. The address itself is omitted from this log.
+
+
+## Batch 4 · Streams, enrollment, and exam preparation
+
+- Added a Maharashtra State Board academic hierarchy with dated offerings, class-specific General samples, and Science, Commerce and Arts combinations. PCM, PCB and PCMB are representative presets. Administrators can configure stream subjects, languages and electives.
+- Enrollment now drives the student subject library, assignment audience, study plans and tutor context. Teachers receive subject-specific scopes, and parents see results for linked learners. Chapter search, topic navigation, difficulty filters, bookmarks and recommendations are available in the curriculum library.
+- Added original SSC and HSC mini mocks with revision notes, score history and attempt counts. Added Science practical planning, Commerce worked practice and Arts long-answer exercises with self-assessed drafts.
+- Added a third migration for dated combinations, enrollment, teacher scopes, lesson attempts, bookmarks, mocks, and scoped assignments and plans. It retains legacy data and uses the existing school, classroom and parent relationships. Exam marking and subject permissions are enforced in the database.
+- Codex assisted with the sample content, interface, migration, authorization tests, browser verification and documentation. The samples are representative, incomplete and unverified against the official syllabus or Jai Hind's offerings. Several senior topics are shared across classes. Mock format and marking are original, and translations cover selected controls and content.
+- Lint, the production build, 21 Node/PostgreSQL checks, and 24 desktop and mobile Playwright tests passed. The original tests stayed unchanged. The browser suite included accessibility checks on the enrollment screen. The existing authenticated smoke suite passed locally after applying the third migration, with a mock LLM endpoint.
+- A separate authenticated stream smoke test passed against local Supabase Auth, PostgREST, and PostgreSQL using fictional accounts. It covered administrator configuration of an offering, enrollment, teacher subject restrictions, cross-school assignment isolation, bookmarks, parent results, and allowed and denied tutor requests. Live-mode responses came from a local mock provider. Hosted Supabase and external LLMs were not tested.
