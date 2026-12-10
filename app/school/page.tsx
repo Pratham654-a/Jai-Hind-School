@@ -12,6 +12,7 @@ import { getSchoolIdentity, type SchoolProfile } from "@/lib/school-auth";
 import { liveTutorAvailable } from "@/lib/tutor";
 import { signOut } from "../sign-in/actions";
 import { recordLearning } from "./actions";
+import { SchoolOperations, type DbAttendance, type DbAttendanceAudit, type DbAuditLog, type DbClassroomDetail, type DbEmergencyContact, type DbFeedback, type DbIdentity, type DbLeave, type DbNotification, type DbPtmAppointment, type DbPtmNote, type DbPtmSlot } from "./operations";
 import { SchoolAnnouncements, SchoolAssignments, SchoolClassrooms, SchoolPlans, type Classroom, type Membership, type ParentLink, type Assignment, type Quiz, type StudyGoal, type Submission } from "./records";
 
 const statuses: Record<string, string> = {
@@ -67,6 +68,23 @@ export default async function SchoolPage({ searchParams }: {
   const today = new Date().toISOString().slice(0,10);
   const upcomingDates = Array.isArray(communityDates?.data) ? (communityDates.data as CommunityEvent[])
     .filter(item => item.date >= today).sort((a,b) => a.date.localeCompare(b.date)).slice(0,5) : [];
+
+  const [schoolInfo, settingsRes, attendanceRes, auditRes, notifRes, leaveRes, identityRes, contactRes, slotRes, apptRes, noteRes, feedbackRes, detailRes, auditLogRes] = await Promise.all([
+    client.from("schools").select("name").eq("id", profile.school_id).maybeSingle<{ name: string }>(),
+    client.from("school_settings").select("attendance_threshold, warning_threshold").eq("school_id", profile.school_id).maybeSingle<{ attendance_threshold: number; warning_threshold: number }>(),
+    client.from("attendance_records").select("id, classroom_id, student_id, attendance_date, scope_type, subject, period_number, status, note, updated_at").order("attendance_date", { ascending: false }).limit(400).returns<DbAttendance[]>(),
+    client.from("attendance_audit_history").select("id, attendance_id, student_id, previous_status, new_status, reason, changed_at").order("changed_at", { ascending: false }).limit(100).returns<DbAttendanceAudit[]>(),
+    student || profile.role === "parent" ? client.from("attendance_notifications").select("id, student_id, attendance_date, message, is_read").order("created_at", { ascending: false }).limit(100).returns<DbNotification[]>() : null,
+    client.from("leave_requests").select("id, classroom_id, student_id, start_date, end_date, reason, status, review_note").order("created_at", { ascending: false }).limit(150).returns<DbLeave[]>(),
+    client.from("student_identities").select("student_id, classroom_id, division, stream, roll_number, academic_year, opaque_token, active").limit(200).returns<DbIdentity[]>(),
+    admin || profile.role === "parent" ? client.from("student_emergency_contacts").select("id, student_id, contact_name, relationship, phone, is_primary").limit(200).returns<DbEmergencyContact[]>() : null,
+    client.from("ptm_availability").select("id, teacher_id, slot_date, start_time, end_time, location, is_active").order("slot_date").limit(100).returns<DbPtmSlot[]>(),
+    client.from("ptm_appointments").select("id, teacher_id, parent_id, student_id, slot_date, start_time, end_time, topic, status").order("slot_date").limit(100).returns<DbPtmAppointment[]>(),
+    client.from("ptm_private_notes").select("appointment_id, visibility, notes").limit(100).returns<DbPtmNote[]>(),
+    student || admin ? client.from("student_feedback").select("id, student_id, category, is_anonymous, is_urgent_safeguarding, subject_area, message, status, admin_response, created_at").order("created_at", { ascending: false }).limit(100).returns<DbFeedback[]>() : null,
+    client.from("classroom_details").select("classroom_id, division, academic_year, capacity, class_teacher_id").limit(100).returns<DbClassroomDetail[]>(),
+    admin ? client.from("admin_audit_logs").select("id, action, target_type, details, created_at").order("created_at", { ascending: false }).limit(50).returns<DbAuditLog[]>() : null,
+  ]);
   const usageRows: Usage[] = Array.isArray(usage?.data) ? usage.data : [];
   const combinations = offerings.data ?? [];
   const enrolled = student ? combinations.find(item => item.id === enrollments.data?.find(row => row.student_id === profile.id)?.combination_id) : undefined;
@@ -76,6 +94,7 @@ export default async function SchoolPage({ searchParams }: {
     return assigned.length ? [{ ...item, subjects: assigned }] : [];
   });
   const academicFailed = [offerings, enrollments, teaching, attempts, bookmarks, mocks].some(result => result?.error);
+  const operationsFailed = [schoolInfo, settingsRes, attendanceRes, auditRes, notifRes, leaveRes, identityRes, contactRes, slotRes, apptRes, noteRes, feedbackRes, detailRes, auditLogRes].some(result => result?.error);
   const failed = [rooms, people, memberships, links, assignments, progress, goals, announcements, usage].some(result => result?.error);
   return <div className="theme-surface">
     <header className="site-header"><div className="page-width topbar"><Brand /><div className="header-actions"><Link href="/demo" className="button secondary">Fictional demo</Link><form action={signOut}><button className="button secondary">Sign out</button></form></div></div></header>
@@ -91,6 +110,13 @@ export default async function SchoolPage({ searchParams }: {
         {(student || profile.role === "parent") && <a className="button secondary" href="#plans">Study plans</a>}
         <a className="button secondary" href="#academic">Stream curriculum</a>
         {!enrolled && <a className="button secondary" href="#curriculum">Sample curriculum and tutor</a>}
+        <a className="button secondary" href="#attendance">Attendance</a>
+        <a className="button secondary" href="#leave">Leave requests</a>
+        <a className="button secondary" href="#identity">Digital ID</a>
+        {profile.role === "parent" && <a className="button secondary" href="#family">Family</a>}
+        <a className="button secondary" href="#ptm">PTM</a>
+        {(student || admin) && <a className="button secondary" href="#feedback">Feedback</a>}
+        {admin && <a className="button secondary" href="#school-admin">School admin</a>}
         {admin && <a className="button secondary" href="#usage">Tutor usage</a>}
       </nav>
       {status && Object.hasOwn(statuses, status) && <p className="onboarding" role="status">{statuses[status]}</p>}
@@ -119,6 +145,31 @@ export default async function SchoolPage({ searchParams }: {
         <SchoolAcademic profile={profile} people={people.data ?? []} combinations={combinations} enrollments={enrollments.data ?? []}
           teaching={teaching?.data ?? []} attempts={[...(attempts.data ?? [])].reverse()} bookmarks={bookmarks?.data ?? []}
           mocks={[...(mocks?.data ?? [])].reverse()} locale={locale} liveAvailable={liveTutorAvailable()} />}
+      {operationsFailed ? <p id="attendance" role="alert">Attendance and administration workspace is unavailable. Apply the Batch 7 database migration.</p> :
+        <SchoolOperations
+          profile={profile}
+          schoolName={schoolInfo.data?.name ?? "School workspace"}
+          people={people.data ?? []}
+          classrooms={rooms.data ?? []}
+          memberships={memberships.data ?? []}
+          links={links?.data ?? []}
+          thresholds={{
+            minimumPercent: settingsRes.data?.attendance_threshold ?? 75,
+            warningPercent: settingsRes.data?.warning_threshold ?? 80,
+          }}
+          attendance={attendanceRes.data ?? []}
+          auditHistory={auditRes.data ?? []}
+          notifications={notifRes?.data ?? []}
+          leaves={leaveRes.data ?? []}
+          identities={identityRes.data ?? []}
+          contacts={contactRes?.data ?? []}
+          ptmSlots={slotRes.data ?? []}
+          ptmAppointments={apptRes.data ?? []}
+          ptmNotes={noteRes.data ?? []}
+          feedback={feedbackRes?.data ?? []}
+          classroomDetails={detailRes.data ?? []}
+          auditLogs={auditLogRes?.data ?? []}
+        />}
       {!enrolled && <section className="panel workspace-card" id="curriculum"><h2>Sample curriculum</h2><p>Original sample lessons with incomplete syllabus coverage.</p>
         <form className="editor-form" action="/school">
           <label>Curriculum class<select name="grade" defaultValue={grade}>{grades.map(level => <option key={level}>{level}</option>)}</select></label>

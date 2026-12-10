@@ -38,6 +38,12 @@ To try a cross-role workflow, publish a Class 8 quiz as the teacher, answer it a
 
 The fictional `/demo` and `/dashboard/*` routes continue to use the browser. The separate `/school` workspace uses Supabase Auth and PostgreSQL. Demo identities and browser data are never promoted into school accounts. A Supabase user can sign in with email and password at `/sign-in`. The server verifies the session with Supabase Auth and looks up the role and school in `school_profiles`. Next.js uses HttpOnly, SameSite cookies and refreshes the session on school navigation. The app uses the publishable key and the signed-in user's token for data access. It requires no Supabase service-role key.
 
+#### Batch 7 · Attendance and school administration
+
+The authenticated workspace adds daily and subject-period attendance, correction history, absence notifications, configurable thresholds, leave approval with excused attendance, opaque QR student IDs, parent-linked emergency contacts, PTM booking and private notes, anonymous student feedback and safeguarding escalation, and administrator classroom metadata and audit views. Attendance exports are CSV and use keyset pagination under the signed-in user's RLS policies; only teachers and administrators can export. Parent-only and staff-only information remains scoped by database policies and functions. The parallel `/dashboard/*` versions are fictional browser demos, not production authorization boundaries.
+
+The fourth migration adds these records without replacing the earlier migrations. PTM booking and rescheduling serialize on the teacher account and reject overlapping appointments. Parents cannot change or expose a staff-only meeting note. The default database tests exercise all four migrations in PostgreSQL through PGlite with synthetic authenticated roles and fictional school data.
+
 | School role | Access |
 | --- | --- |
 | Student | Read assigned classroom material, submit an assignment once, record server-graded sample progress, and manage their own study plan. |
@@ -87,7 +93,7 @@ npm run test:e2e
 
 Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an installed Chromium binary. Playwright runs the original demo flows plus assignment submission, targeted practice, tutor privacy and persistence, school management workflows, theme persistence and automated axe checks in desktop and mobile Chromium.
 
-The default suite needs no external credentials. Database tests execute the five migrations in PostgreSQL via PGlite with synthetic Auth roles and claims. Provider HTTP and the isolated Supabase client test use controlled fixtures. Browser tests exercise demo and signed-out access on desktop and mobile.
+The default suite runs without external credentials. PGlite tests cover all six migrations with synthetic Auth roles, and browser tests cover desktop and mobile fictional workflows and axe checks. Provider tests use controlled mocks.
 
 For the opt-in live school smoke test, provision a **disposable** school with linked teacher, student, parent and administrator accounts, plus an unrelated student in another school. Start the configured app. Set `TEST_SCHOOL_APP_URL` and each `TEST_SCHOOL_{TEACHER,STUDENT,PARENT,ADMIN,UNRELATED}_{EMAIL,PASSWORD}` pair in a private shell, then run `npm run test:live`. This intentionally creates fictional assignment, progress, plan and announcement records and checks that the unrelated account cannot read them. Keep live test credentials outside the repository.
 
@@ -121,7 +127,7 @@ Before real school use, establish school-approved privacy and child-safety polic
 
 Open **Classroom Secretary** as a verified teacher in `/school`, or use the fictional role switcher at `/demo/secretary`. The demo stores changes in page memory. Switch to the student role to submit written homework, then to the teacher role to review the response and publish feedback, and to the parent role to read approved results. The Batch 5 community date helper remains available in its existing workspace.
 
-- Choose a classroom and permitted subject, then type or dictate instructions. The English, Marathi and Hindi interface includes keyword-based action detection and an editable structured preview. Date extraction accepts ISO dates. Relative or ambiguous dates require teacher entry. Browser dictation prompts for microphone access when available. The browser may use its own speech service, and the application creates no audio recordings. Typed input works without speech recognition or microphone access.
+- Choose a classroom and permitted subject, then type or dictate instructions. The English, Marathi and Hindi interface includes keyword-based action detection and an editable structured preview. Date extraction accepts ISO dates. Relative or ambiguous dates require teacher entry. The fictional demo can prompt for microphone access when browser dictation is available. Authenticated dictation is disabled. The browser may use its own speech service, and the application creates no audio recordings. Typed input works without speech recognition or microphone access.
 - Save homework, quizzes, scheduled assignments, revision activities, announcements, lesson plans, reminders, parent summaries, and feedback for review. Approve or reject each saved proposal. Approved lesson plans stay in teacher history. Approved announcements and dated reminders go to an authorized community channel. Assignments use the existing assignment and calendar data. Scheduled homework becomes visible on its release date in India time, without a background worker. The editor flags visible same-day deadlines and offers the next clear weekday for review.
 - Written homework uses the existing assignment/submission relation. Responses, optional grades, and feedback live in the private schema. Teachers can review completion counts, overdue work and rubrics. Parents get records for their verified linked learners. Weekly and monthly evidence summarizes due and completed work, available quiz and written marks, strengths, review topics and a suggested home activity. Parent summaries remain private until approved.
 - Student revision plans prioritize missed attempts from the last 30 days in the current academic enrollment. Each recommendation shows missed and total attempts, a worked example and a practice prompt where the curriculum has a sample. These counts guide practice. They do not produce diagnoses, infer student characteristics or make consequential decisions.
@@ -131,3 +137,36 @@ Apply the additive `202612100006_advanced_classroom_secretary.sql` after Batch 5
 The default Secretary works without credentials. `SECRETARY_CONNECTED=true` optionally reuses the server-side tutor provider for curriculum-only assignment, revision, quiz and lesson drafting. Only validated sample curriculum and fixed action/language fields go to the provider. Teacher instructions, learner records, submissions and voice transcripts stay in the application. The provider uses the existing timeout. Strict structured output validation, allowlisted actions and deterministic fallback apply when the provider fails or returns unexpected content. Contact and injection filtering is pattern-based. Continue teacher review before publication. The curriculum is original and representative, with incomplete and unverified Maharashtra State Board coverage. Generated explanations can vary by language, and original curriculum excerpts remain in their source language.
 
 To run the opt-in authenticated homework and parent-report check, use the disposable accounts described under verification and run `npm run test:secretary:live`. The teacher must be assigned to the learner's classroom, the learner must be eligible for the selected subject, and the parent must already be linked. The smoke test creates fictional records. Hosted Supabase, external LLM service accounts and real microphones require separate verification.
+
+## Batch 8 · Integrated school operations
+
+The authenticated school navigation now connects the curriculum, community, Secretary, attendance, leave, digital identity, family, PTM, safeguarding, and administrator workspaces. The fictional dashboards preserve the role switcher and the Batch 7 translations. Operational administration and community labels serve separate purposes. Set the same division label in both classroom forms for a demonstration. Classroom membership, rather than either display label, controls division access.
+
+### Migration and deployment
+
+- Use Node.js 22 or newer, `npm ci`, and `npm run build`. Run `npm start` on a local or authorized private network. A small pilot can use a Supabase free-tier project. Disable public sign-ups, restrict Auth redirects to the exact preview origin, and keep `school_private` out of the exposed schema list. Check backup and restore with disposable data before using persistent school storage.
+- The integration branch orders learning, school backend, stream curriculum, community (`004`), attendance and administration (`005`), then Secretary (`006`). Batch 7 previously used version `004` on its independent branch. A database that has already applied Batch 7's original `004` needs an operator to reconcile its migration ledger and schema on a copy before applying this branch. Do not run a blind migration push or reset. A Batches 1–6 database missing `005` also needs that migration reviewed and applied as an older pending version.
+- Use the server-only environment template. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the disposable project. Use only a publishable or legacy anon key in the application. Set `SCHOOL_APP_ORIGIN` to the exact HTTPS origin without a trailing slash and keep `SCHOOL_COOKIE_SECURE=true`. Use `false` only for a loopback HTTP test.
+- Keep `TUTOR_PROVIDER=demo` and `SECRETARY_CONNECTED=false` for a school demo. A local OpenAI-compatible mock can use the existing tutor settings for automated checks. Keep provider API keys server-side. Authenticated Secretary dictation is disabled in this release. Fictional-mode dictation can use the browser recognition service, so exercise typed input or the unavailable/denied fallback until privacy and device verification is complete.
+- Keep attendance CSVs, QR verification tokens, emergency contacts, safeguarding records, and PTM notes inside their authorized contexts. QR codes are identifiers and confer no access. Review uploaded PDFs and keep records access and retention policies in place. PDF envelope checks do not scan for malware. Content filters require adult moderation, child-safety escalation procedures, and review in all supported languages.
+
+### Six-account school demo
+
+Create confirmed fictional Auth accounts with unique disposable passwords. Assign roles and links through the trusted provisioning flow above. Keep credentials out of Git and share them privately with the demo operator.
+
+| Fixture | School and relationship |
+| --- | --- |
+| Fictional administrator | School A. Creates classrooms and links accounts. |
+| Fictional teacher | School A, assigned to Class 8 Division A. |
+| Fictional student | School A, Class 8 Division A. |
+| Fictional parent | School A, linked only to the Division A student. |
+| Fictional division learner | School A, Class 8 Division B. |
+| Fictional other-school learner | School B, no links to School A. |
+
+1. Sign in in separate browser profiles. As administrator, set up a classroom, issue a learner QR ID and configure a division community. Confirm the second-school learner cannot open School A records.
+2. As teacher, mark attendance and make a correction, publish a PTM slot, verify the QR, and post a classroom update. As parent, view linked attendance, book a PTM slot, and confirm staff-only notes remain hidden.
+3. As learner, complete a sample exercise and review practice recommendations. Open the community, check division membership, and post a fictional academic question. Use the separate `/demo/community` route for senior stream examples.
+4. In the Secretary, draft homework, show that it stays private before approval, publish it, submit as the learner, then approve feedback and a progress summary. Open the parent workspace to review the result. Use `/demo/secretary` for credential-free language and input-fallback demonstrations.
+5. Check desktop and mobile layouts, English/Marathi/Hindi controls, and keyboard navigation. Sign out between roles and clear fictional browser state on shared devices.
+
+For live checks against a **disposable local** stack, use the five role credential pairs documented above and run `npm run test:live` and `npm run test:secretary:live`. For `npm run test:operations:live`, also set `TEST_BATCH8_ROOM` to the assigned Division A classroom UUID, `TEST_BATCH8_STUDENT` to the linked learner UUID and `TEST_BATCH8_OTHER_STUDENT` to the unlinked Division B learner UUID. The smoke test writes temporary attendance, QR and PTM records. Use a fresh test fixture for repeatable runs.

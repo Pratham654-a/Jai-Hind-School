@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Bell, BookOpen, CalendarDays, ChartNoAxesCombined, ClipboardList, GraduationCap, LayoutDashboard, LogOut, Settings, Sparkles, Users } from "lucide-react";
+import { ArrowRight, BadgeCheck, Bell, BookOpen, Building2, CalendarCheck2, CalendarDays, ChartNoAxesCombined, ClipboardList, GraduationCap, HeartHandshake, LayoutDashboard, LogOut, MessageSquareWarning, Settings, Sparkles, Users } from "lucide-react";
 import { useState } from "react";
 import { grades, subjects, lessonKey, type Grade, type Role, type Subject } from "@/lib/catalog";
 import { defaultCombinations, type AcademicAttempt, type Combination, type Enrollment } from "@/lib/academic";
@@ -10,6 +10,8 @@ import { AcademicProgress, AcademicWorkspace, academicCopy, demoTeaching, type T
 import { getChapter } from "@/lib/curriculum";
 import { profiles, summarize, type Progress, type StudyTask } from "@/lib/demo";
 import { messages, workspaceMessages, type Locale } from "@/lib/i18n";
+import { batch7NavLabels } from "@/lib/i18n-batch7";
+import { Batch7Workspace, type Batch7View } from "./batch7/Batch7Workspace";
 import { dateKey, demoSchool, newId, type Activity, type School, type Submission, type PracticeRecommendation } from "@/lib/school";
 import { Brand, LanguagePicker, subjectDescriptions, subjectIcons } from "./ui";
 import { useDemoStore } from "./use-demo-store";
@@ -22,15 +24,18 @@ const views = [
   { id: "overview", icon: LayoutDashboard }, { id: "curriculum", icon: GraduationCap }, { id: "subjects", icon: BookOpen },
   { id: "assignments", icon: ClipboardList }, { id: "progress", icon: ChartNoAxesCombined },
   { id: "planner", icon: CalendarDays }, { id: "tutor", icon: Sparkles },
-  { id: "classroom", icon: Users }, { id: "directory", icon: Settings }, { id: "school", icon: Bell },
+  { id: "classroom", icon: Users }, { id: "directory", icon: Settings },
+  { id: "attendance", icon: CalendarCheck2 }, { id: "leave", icon: BadgeCheck },
+  { id: "family", icon: HeartHandshake }, { id: "feedback", icon: MessageSquareWarning },
+  { id: "adminOps", icon: Building2 }, { id: "school", icon: Bell },
 ] as const;
 type View = typeof views[number]["id"];
 
 const roleViews: Record<Role, readonly View[]> = {
-  student: ["overview", "curriculum", "subjects", "assignments", "progress", "planner", "tutor", "school"],
-  teacher: ["overview", "curriculum", "subjects", "assignments", "progress", "classroom", "school"],
-  parent: ["overview", "curriculum", "assignments", "progress", "planner", "school"],
-  admin: ["overview", "curriculum", "directory", "school"],
+  student: ["overview", "curriculum", "subjects", "assignments", "progress", "planner", "tutor", "attendance", "leave", "feedback", "school"],
+  teacher: ["overview", "curriculum", "subjects", "assignments", "progress", "classroom", "attendance", "leave", "family", "school"],
+  parent: ["overview", "curriculum", "assignments", "progress", "planner", "attendance", "leave", "family", "school"],
+  admin: ["overview", "curriculum", "directory", "attendance", "leave", "family", "feedback", "adminOps", "school"],
 };
 
 export function Dashboard({ role, initialGrade, initialSubject, initialView, liveTutor }: {
@@ -53,7 +58,7 @@ export function Dashboard({ role, initialGrade, initialSubject, initialView, liv
   const [academicAttempts] = useDemoStore<AcademicAttempt[]>("academic-attempts", []);
   const enrolled = (role === "student" || role === "parent") ? combinations.find(item => item.id === enrollment?.combinationId) : undefined;
   const relevantTasks = enrolled ? tasks.filter(task => task.combinationId === enrolled.id || (!task.combinationId && enrolled.grade === 8)) : tasks.filter(task => !task.combinationId);
-  const copy = { ...messages[locale], ...workspaceMessages[locale], curriculum: academicCopy[locale].curriculum };
+  const copy = { ...messages[locale], ...workspaceMessages[locale], ...batch7NavLabels[locale], curriculum: academicCopy[locale].curriculum };
   const profile = profiles[role];
   const summary = summarize(progress);
   const key = lessonKey(grade, subject);
@@ -170,8 +175,10 @@ export function Dashboard({ role, initialGrade, initialSubject, initialView, liv
         </>}
         {view === "classroom" && <Directory school={school} update={setSchool} teacher />}
         {view === "directory" && <Directory school={school} update={setSchool} />}
+        {(view === "attendance" || view === "leave" || view === "family" || view === "feedback" || view === "adminOps") &&
+          <Batch7Workspace view={view as Batch7View} role={role} locale={locale} school={school} combinations={combinations} teaching={teaching} />}
         {view === "school" && <><Link className="button secondary" href="/demo/community">School community and calendar demo</Link>
-          <SchoolLife school={school} role={role} grade={enrolled?.grade ?? (role === "parent" ? 8 : grade)} update={setSchool} /></>}
+          <Link className="button secondary" href="/demo/secretary">Classroom Secretary demo</Link><SchoolLife school={school} role={role} grade={enrolled?.grade ?? (role === "parent" ? 8 : grade)} update={setSchool} /></>}
       </main>
     </div>
   </div>;

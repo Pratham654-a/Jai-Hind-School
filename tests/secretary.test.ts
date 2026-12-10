@@ -45,7 +45,7 @@ test("secretary migration preserves approval, scheduling, homework, evidence and
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
     $$; grant usage on schema auth to authenticated,anon;`);
-  for (const migration of ["202612100001_learning","202612100002_school_backend","202612100003_stream_curriculum","202612100004_school_community","202612100006_advanced_classroom_secretary"]) {
+  for (const migration of ["202612100001_learning","202612100002_school_backend","202612100003_stream_curriculum","202612100004_school_community","202612100005_batch7_attendance_admin","202612100006_advanced_classroom_secretary"]) {
     await db.exec(await readFile(`supabase/migrations/${migration}.sql`,"utf8"));
   }
   for (let n = 1; n <= 7; n++) await db.query("insert into auth.users values($1,$2)",[id(n),`fixture${n}@example.test`]);

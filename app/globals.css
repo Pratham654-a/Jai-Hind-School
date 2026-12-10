@@ -349,3 +349,25 @@ meter::-webkit-meter-optimum-value { background: var(--primary); }
 .secretary-workspace .secretary-status:empty { height: 0; margin-top: -14px; }
 .secretary-workspace svg { vertical-align: middle; }
 .secretary-workspace details summary { cursor: pointer; }
+
+#attendance, #leave, #identity, #family, #ptm, #feedback, #school-admin { scroll-margin-top: 16px; }
+.attendance-row { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); align-items: center; }
+.attendance-row select, .attendance-row input { min-height: 40px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); padding: 6px 9px; width: 100%; }
+@media (min-width: 600px) {
+  .attendance-row { grid-template-columns: minmax(140px, 1.2fr) minmax(120px, .8fr) minmax(160px, 1.5fr); }
+}
+.id-grid { display: grid; gap: 14px; margin-top: 12px; }
+@media (min-width: 680px) { .id-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.id-card { padding: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; background: var(--canvas); }
+.id-card-body { flex: 1 1 180px; display: grid; gap: 4px; }
+.id-card-body h3 { font-weight: 820; font-size: 1.1rem; }
+.id-card-body code { font-size: .78rem; word-break: break-all; }
+.id-card-qr { display: grid; gap: 8px; justify-items: center; }
+.qr-box { border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.chart-bars { display: grid; gap: 10px; margin-block: 10px 14px; }
+.chart-row { display: grid; gap: 4px; }
+.bar-svg { width: 100%; height: 10px; display: block; }
+@media print {
+  .site-header, .side-panel, .no-print, .editor-form, .tab-row, .tutor-privacy { display: none !important; }
+  .id-card { break-inside: avoid; border: 2px solid #000; }
+}

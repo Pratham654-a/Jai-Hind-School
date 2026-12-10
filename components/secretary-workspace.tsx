@@ -39,8 +39,8 @@ async function requestAcademics(input: Record<string, unknown>) {
   return result;
 }
 
-export function SecretaryWorkspace({ role, workspace, contexts = [], learners = [], channels = [], calendar = [], demo = false }: {
-  role: Role; workspace: Workspace; contexts?: Context[]; learners?: Learner[]; channels?: CommunityGroup[]; calendar?: Calendar; demo?: boolean;
+export function SecretaryWorkspace({ role, workspace, contexts = [], learners = [], channels = [], calendar = [], demo = false, voiceEnabled = demo }: {
+  role: Role; workspace: Workspace; contexts?: Context[]; learners?: Learner[]; channels?: CommunityGroup[]; calendar?: Calendar; demo?: boolean; voiceEnabled?: boolean;
 }) {
   const router = useRouter();
   const [activeRole, setActiveRole] = useState(role);
@@ -250,9 +250,9 @@ export function SecretaryWorkspace({ role, workspace, contexts = [], learners = 
         </select></label><label>{c.period}<select value={destination.period} onChange={event => update("period", event.target.value === "monthly" ? "monthly" : "weekly")}>
           <option value="weekly">{c.weekly}</option><option value="monthly">{c.monthly}</option></select></label></>}
         <label className="wide">{c.instruction}<textarea rows={3} maxLength={1300} value={instruction} onChange={event => setInstruction(event.target.value)} /></label>
-        <p className="wide" id="secretary-voice-notice">{c.voiceNotice}</p>
+        {voiceEnabled && <p className="wide" id="secretary-voice-notice">{c.voiceNotice}</p>}
         <div className="wide tab-row"><button type="submit" className="button primary" disabled={busy || !instruction.trim()}>{c.generate}</button>
-          <button type="button" className="button secondary" aria-describedby="secretary-voice-notice" onClick={audio}><Mic aria-hidden="true" />{dictating ? c.stop : c.voice}</button>
+          {voiceEnabled && <button type="button" className="button secondary" aria-describedby="secretary-voice-notice" onClick={audio}><Mic aria-hidden="true" />{dictating ? c.stop : c.voice}</button>}
           {kind === "parent" && <button type="button" className="button secondary" disabled={busy || !destination.student} onClick={() => void run(evidence)}>{c.evidence}</button>}</div>
       </form> : <p>{c.empty}</p>}
     </section>

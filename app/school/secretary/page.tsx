@@ -43,7 +43,7 @@ export default async function SecretaryPage() {
     <Brand /><Link className="button secondary" href="/school">School workspace</Link>
   </div></header><main id="main" className="page-width demo-page">
     {workspace.error ? <div className="workspace-heading"><h1>Academic workspace unavailable</h1><p>Check access or the school migration, then reload.</p></div>
-      : <SecretaryWorkspace role={profile.role} workspace={workspace.data ?? emptyWorkspace} contexts={contexts} learners={learners}
+      : <SecretaryWorkspace role={profile.role} voiceEnabled={false} workspace={workspace.data ?? emptyWorkspace} contexts={contexts} learners={learners}
         channels={((groups?.data ?? []) as CommunityGroup[]).filter(group => group.moderator)} calendar={calendar?.data ?? []} />}
   </main></div>;
 }

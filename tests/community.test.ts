@@ -32,7 +32,7 @@ test("community database enforces verified rosters, anonymous projection, modera
       select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
     $$;
     grant usage on schema auth to authenticated,anon;`);
-  for (const migration of ["202612100001_learning","202612100002_school_backend","202612100003_stream_curriculum","202612100004_school_community"]) {
+  for (const migration of ["202612100001_learning","202612100002_school_backend","202612100003_stream_curriculum","202612100004_school_community","202612100005_batch7_attendance_admin","202612100006_advanced_classroom_secretary"]) {
     await db.exec(await readFile(`supabase/migrations/${migration}.sql`,"utf8"));
   }
   for (let i=1; i<=8; i++) await db.query("insert into auth.users values($1,$2)",[id(i),`fixture${i}@example.test`]);

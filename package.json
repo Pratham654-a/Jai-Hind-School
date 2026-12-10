@@ -10,7 +10,8 @@
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
     "test:live": "tsx tests/live-school.ts",
-    "test:secretary:live": "tsx tests/live-secretary.ts"
+    "test:secretary:live": "tsx tests/live-secretary.ts",
+    "test:operations:live": "tsx tests/live-operations.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
