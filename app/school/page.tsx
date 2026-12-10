@@ -51,7 +51,7 @@ export default async function SchoolPage({ searchParams }: {
     client.from("school_profiles").select("id, school_id, display_name, role").order("display_name").limit(200).returns<SchoolProfile[]>(),
     client.from("classroom_members").select("classroom_id, profile_id, role").limit(500).returns<Membership[]>(),
     admin ? client.from("parent_students").select("parent_id, student_id").limit(500).returns<ParentLink[]>() : null,
-    client.from("school_assignments").select("id, classroom_id, title, instructions, subject, due_date, combination_id, school_quizzes(assignment_id, question, options), assignment_submissions(assignment_id, student_id, submitted_at, correct)").order("due_date").limit(100).returns<AssignmentWithResults[]>(),
+    client.from("school_assignments").select("id, classroom_id, title, instructions, subject, due_date, combination_id, secretary_rubric, school_quizzes(assignment_id, question, options), assignment_submissions(assignment_id, student_id, submitted_at, correct)").order("due_date").limit(100).returns<AssignmentWithResults[]>(),
     client.from("lesson_progress").select("user_id, grade, subject, topic, lesson_read, attempts, mastered").limit(500).returns<ProgressRecord[]>(),
     student || profile.role === "parent" ? client.from("study_goals").select("id, user_id, title, study_date, done, subject, combination_id").order("study_date").limit(100).returns<StudyGoal[]>() : null,
     client.from("school_announcements").select("id, title, body, created_at").order("created_at", { ascending: false }).limit(100),
@@ -84,6 +84,7 @@ export default async function SchoolPage({ searchParams }: {
       <nav className="tab-row" aria-label="School workspace">
         <a className="button secondary" href="#classes">Classrooms</a>
         <Link className="button secondary" href="/school/community">School community and calendar</Link>
+        {!admin && <Link className="button secondary" href="/school/secretary">{staff ? "Classroom Secretary" : student ? "Homework and revision" : "Homework and progress reports"}</Link>}
         <a className="button secondary" href="#assignments">Assignments</a>
         <a className="button secondary" href="#announcements">Announcements</a>
         <a className="button secondary" href="#progress">Progress</a>

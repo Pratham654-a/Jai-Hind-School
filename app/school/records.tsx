@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { AcademicSubject, Combination } from "@/lib/academic";
 import type { Grade } from "@/lib/catalog";
@@ -10,7 +11,7 @@ import { manageClass, manageRelationship, manageStudyPlan, publishAnnouncement, 
 export type Classroom = { id: string; grade: Grade; name: string; division?: string | null };
 export type Membership = { classroom_id: string; profile_id: string; role: "student" | "teacher" };
 export type ParentLink = { parent_id: string; student_id: string };
-export type Assignment = { id: string; classroom_id: string; title: string; instructions: string; subject: AcademicSubject; due_date: string; combination_id?: string | null };
+export type Assignment = { id: string; classroom_id: string; title: string; instructions: string; subject: AcademicSubject; due_date: string; combination_id?: string | null; secretary_rubric?: string | null };
 export type Quiz = { assignment_id: string; question: string; options: string[] };
 export type Submission = { assignment_id: string; student_id: string; submitted_at: string; correct: boolean | null };
 export type StudyGoal = { id: string; user_id: string; title: string; study_date: string; done: boolean; subject?: AcademicSubject | null; combination_id?: string | null };
@@ -108,7 +109,8 @@ export function SchoolAssignments({ classrooms, assignments, quizzes, submission
       return <li key={item.id}>
         <h3>{item.title}</h3><small>{classroom?.name} · {item.subject} · Due {item.due_date}</small><p>{item.instructions}</p>
         {results.map(entry => <p key={entry.student_id}><strong>{entry.student_id === profile.id ? "Your submission" : people.find(person => person.id === entry.student_id)?.display_name ?? "Student submission"}</strong> · {entry.submitted_at.slice(0, 10)} · {entry.correct === null ? "Completed" : entry.correct ? "Correct" : "Needs practice"}</p>)}
-        {profile.role === "student" && !results.length && <form action={submitAssignment}>
+        {item.secretary_rubric && <Link href="/school/secretary">Open homework workspace</Link>}
+        {profile.role === "student" && !results.length && !item.secretary_rubric && <form action={submitAssignment}>
           <input type="hidden" name="assignment" value={item.id} />
           {quiz && <fieldset><legend>{quiz.question}</legend>{quiz.options.map((option, index) =>
             <label className="quiz-option" key={index}><input type="radio" name="option" value={index} required />{option}</label>)}</fieldset>}

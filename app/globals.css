@@ -344,3 +344,8 @@ meter::-webkit-meter-optimum-value { background: var(--primary); }
 .community-post .status-chip { display: inline-flex; align-items: center; gap: .35rem; }
 @media (min-width: 800px) { .community-layout { grid-template-columns: minmax(200px, 255px) minmax(0,1fr); } }
 .community-avatar { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--tint); color: var(--primary); margin-inline-end: .5rem; font-size: .75rem; }
+
+.secretary-workspace .secretary-text { white-space: pre-line; overflow-wrap: anywhere; }
+.secretary-workspace .secretary-status:empty { height: 0; margin-top: -14px; }
+.secretary-workspace svg { vertical-align: middle; }
+.secretary-workspace details summary { cursor: pointer; }
