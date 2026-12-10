@@ -323,3 +323,7 @@ meter::-webkit-meter-optimum-value { background: var(--primary); }
   .theme-surface .landing-topbar nav { display: flex; order: 3; width: 100%; gap: 17px; border-top: 1px solid var(--line); padding-top: 3px; }
   .landing-topbar nav a { padding-block: 7px; }
 }
+
+.sign-in-card { max-width: 460px; margin-top: 18px; }
+.record-list .school-room { display: grid; grid-template-columns: minmax(0, 1fr); }
+#classes, #assignments, #announcements, #progress, #plans, #curriculum, #usage { scroll-margin-top: 16px; }

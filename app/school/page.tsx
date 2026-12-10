@@ -1,0 +1,114 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Brand } from "@/components/ui";
+import { Tutor } from "@/components/learning-tools";
+import { grades, subjects, type Grade, type Subject } from "@/lib/catalog";
+import { languages, type Locale } from "@/lib/i18n";
+import { getChapter } from "@/lib/curriculum";
+import { getSchoolIdentity, type SchoolProfile } from "@/lib/school-auth";
+import { liveTutorAvailable } from "@/lib/tutor";
+import { signOut } from "../sign-in/actions";
+import { recordLearning } from "./actions";
+import { SchoolAnnouncements, SchoolAssignments, SchoolClassrooms, SchoolPlans, type Classroom, type Membership, type ParentLink, type Assignment, type Quiz, type StudyGoal, type Submission } from "./records";
+
+const statuses: Record<string, string> = {
+  saved: "Saved to your school workspace.", invalid: "Check the form values and try again.",
+  forbidden: "This account cannot perform that action.", failed: "The action could not be saved. Check your access and the details you entered.",
+  correct: "Correct. Your progress was saved.", practice: "Keep practicing. Your attempt was saved.",
+  "sign-out-error": "Sign-out could not complete. Try again.",
+};
+
+type ProgressRecord = { user_id: string; grade: Grade; subject: Subject; topic: number; lesson_read: boolean; attempts: number; mastered: boolean };
+type AssignmentWithResults = Assignment & { school_quizzes: Quiz | null; assignment_submissions: Submission[] };
+type Usage = { bucket: string; requests: number };
+
+export default async function SchoolPage({ searchParams }: {
+  searchParams: Promise<{ status?: string; grade?: string; subject?: string; topic?: string; locale?: string }>;
+}) {
+  const identity = await getSchoolIdentity();
+  if (identity.status === "unconfigured" || identity.status === "signed-out") redirect("/sign-in");
+  if (identity.status !== "authenticated") return <div className="theme-surface"><main id="main" className="page-width demo-page">
+    <h1>School workspace unavailable</h1>
+    <p>{identity.status === "unprovisioned" ? "Your sign-in is valid. Ask your school administrator to provision your school profile." : "School data could not be loaded. Try again shortly."}</p>
+    <form action={signOut}><button className="button secondary">Sign out</button></form>
+  </main></div>;
+  const { profile, client } = identity;
+  const { status, grade: requestedGrade, subject: requestedSubject, topic: requestedTopic, locale: requestedLocale } = await searchParams;
+  const grade = grades.includes(Number(requestedGrade) as Grade) ? Number(requestedGrade) as Grade : 8;
+  const subject = subjects.includes(requestedSubject as Subject) ? requestedSubject as Subject : "Mathematics";
+  const locale = requestedLocale && Object.hasOwn(languages, requestedLocale) ? requestedLocale as Locale : "en";
+  const topic = requestedTopic === "1" ? 1 : 0;
+  const admin = profile.role === "admin";
+  const staff = admin || profile.role === "teacher";
+  const student = profile.role === "student";
+  const chapter = getChapter(grade, subject);
+  const selected = chapter.topics[topic];
+  const [rooms, people, memberships, links, assignments, progress, goals, announcements, usage] = await Promise.all([
+    client.from("classrooms").select("id, grade, name").order("grade").order("name").limit(100).returns<Classroom[]>(),
+    client.from("school_profiles").select("id, school_id, display_name, role").order("display_name").limit(200).returns<SchoolProfile[]>(),
+    client.from("classroom_members").select("classroom_id, profile_id, role").limit(500).returns<Membership[]>(),
+    admin ? client.from("parent_students").select("parent_id, student_id").limit(500).returns<ParentLink[]>() : null,
+    client.from("school_assignments").select("id, classroom_id, title, instructions, subject, due_date, school_quizzes(assignment_id, question, options), assignment_submissions(assignment_id, student_id, submitted_at, correct)").order("due_date").limit(100).returns<AssignmentWithResults[]>(),
+    client.from("lesson_progress").select("user_id, grade, subject, topic, lesson_read, attempts, mastered").limit(500).returns<ProgressRecord[]>(),
+    student || profile.role === "parent" ? client.from("study_goals").select("id, user_id, title, study_date, done").order("study_date").limit(100).returns<StudyGoal[]>() : null,
+    client.from("school_announcements").select("id, title, body, created_at").order("created_at", { ascending: false }).limit(100),
+    admin ? client.rpc("school_tutor_usage").returns<Usage[]>() : null,
+  ]);
+  const usageRows: Usage[] = Array.isArray(usage?.data) ? usage.data : [];
+  const failed = [rooms, people, memberships, links, assignments, progress, goals, announcements, usage].some(result => result?.error);
+  return <div className="theme-surface">
+    <header className="site-header"><div className="page-width topbar"><Brand /><div className="header-actions"><Link href="/demo" className="button secondary">Fictional demo</Link><form action={signOut}><button className="button secondary">Sign out</button></form></div></div></header>
+    <main id="main" className="page-width demo-page workspace-stack">
+      <header className="workspace-heading"><p className="eyebrow uppercase">{profile.role} · School account</p><h1>Welcome, {profile.display_name}</h1><p>School records are shared only with authorized accounts.</p></header>
+      <nav className="tab-row" aria-label="School workspace">
+        <a className="button secondary" href="#classes">Classrooms</a>
+        <a className="button secondary" href="#assignments">Assignments</a>
+        <a className="button secondary" href="#announcements">Announcements</a>
+        <a className="button secondary" href="#progress">Progress</a>
+        {(student || profile.role === "parent") && <a className="button secondary" href="#plans">Study plans</a>}
+        <a className="button secondary" href="#curriculum">Curriculum and tutor</a>
+        {admin && <a className="button secondary" href="#usage">Tutor usage</a>}
+      </nav>
+      {status && Object.hasOwn(statuses, status) && <p className="onboarding" role="status">{statuses[status]}</p>}
+      {failed ? <p role="alert">Some school records could not be loaded. Verify that the school database migrations are applied and try again.</p> : <>
+        <SchoolClassrooms classrooms={rooms.data ?? []} people={people.data ?? []} memberships={memberships.data ?? []} links={links?.data ?? []} admin={admin} />
+        <SchoolAssignments classrooms={rooms.data ?? []} assignments={assignments.data ?? []} quizzes={(assignments.data ?? []).flatMap(item => item.school_quizzes ?? [])} submissions={(assignments.data ?? []).flatMap(item => item.assignment_submissions)} people={people.data ?? []} profile={profile} />
+        <SchoolAnnouncements items={announcements.data ?? []} staff={staff} />
+        <section className="panel workspace-card" id="progress"><h2>Curriculum progress</h2>
+          {progress.data?.length ? <ul className="record-list">{progress.data.map(item => <li key={`${item.user_id}:${item.grade}:${item.subject}:${item.topic}`}>
+            <div><strong>{getChapter(item.grade, item.subject).topics[item.topic].title}</strong><small>{people.data?.find(person => person.id === item.user_id)?.display_name} · Class {item.grade} · {item.subject}</small></div>
+            <span>{item.lesson_read ? "Read" : "Unread"} · {item.attempts} attempts · {item.mastered ? "Mastered" : "In progress"}</span>
+          </li>)}</ul> : <p>No visible progress has been recorded.</p>}
+        </section>
+        {(student || profile.role === "parent") && <SchoolPlans goals={goals?.data ?? []} profile={profile} people={people.data ?? []} />}
+        {admin && <section className="panel workspace-card" id="usage"><h2>Connected tutor usage</h2><p>Reserved requests by UTC hour over the last seven days. No conversation text is stored in these counters.</p>
+          {usageRows.length ? <ul className="record-list">{usageRows.map(row => <li key={row.bucket}><time dateTime={row.bucket}>{new Date(row.bucket).toISOString().slice(0, 16).replace("T", " ")} UTC</time><span>{row.requests} requests</span></li>)}</ul> : <p>No connected tutor requests recorded.</p>}
+        </section>}
+      </>}
+      <section className="panel workspace-card" id="curriculum"><h2>Sample curriculum</h2><p>Original sample lessons with incomplete syllabus coverage.</p>
+        <form className="editor-form" action="/school">
+          <label>Curriculum class<select name="grade" defaultValue={grade}>{grades.map(level => <option key={level}>{level}</option>)}</select></label>
+          <label>Curriculum subject<select name="subject" defaultValue={subject}>{subjects.map(item => <option key={item}>{item}</option>)}</select></label>
+          <label>Topic<select name="topic" defaultValue={topic}><option value={0}>Learn the concept</option><option value={1}>Apply the concept</option></select></label>
+          <label>Tutor language<select name="locale" defaultValue={locale}>{Object.entries(languages).map(([code, language]) => <option key={code} value={code} lang={code}>{language}</option>)}</select></label>
+          <div className="wide"><button className="button secondary">Open sample chapter</button></div>
+        </form>
+        <h3>{chapter.title} · {topic === 0 ? "Concept" : "Practice"}</h3><p>{selected.lesson.concept}</p><p className="example">{selected.lesson.example}</p>
+        <details className="revision"><summary>Revision notes</summary><p>{selected.revision[0]}</p></details>
+        {student && <>
+          <form action={recordLearning}><LearningFields grade={grade} subject={subject} topic={topic} locale={locale} /><button className="button secondary">Mark lesson as read</button></form>
+          <form action={recordLearning} className="chapter-path">
+            <LearningFields grade={grade} subject={subject} topic={topic} locale={locale} />
+            <fieldset><legend>{selected.lesson.question}</legend>{selected.lesson.options.map((option, index) => <label className="quiz-option" key={option}><input type="radio" name="option" value={index} required />{option}</label>)}</fieldset>
+            <button className="button primary">Check answer</button>
+          </form>
+        </>}
+        <Tutor key={`${grade}:${subject}:${topic}`} grade={grade} subject={subject} topic={topic} locale={locale} liveAvailable={liveTutorAvailable()} schoolSession />
+      </section>
+    </main>
+  </div>;
+}
+
+function LearningFields({ grade, subject, topic, locale }: { grade: Grade; subject: Subject; topic: number; locale: Locale }) {
+  return <><input type="hidden" name="grade" value={grade} /><input type="hidden" name="subject" value={subject} /><input type="hidden" name="topic" value={topic} /><input type="hidden" name="locale" value={locale} /></>;
+}

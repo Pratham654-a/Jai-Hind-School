@@ -79,10 +79,12 @@ export function Planner({ tasks, update, readOnly }: {
 
 type ChatEntry = { prompt: string; reply: string; mode: "demo" | "ai" | "safety" };
 
-export function Tutor({ grade, subject, topic, locale, liveAvailable }: {
-  grade: Grade; subject: Subject; topic: number; locale: Locale; liveAvailable: boolean;
+export function Tutor({ grade, subject, topic, locale, liveAvailable, schoolSession = false }: {
+  grade: Grade; subject: Subject; topic: number; locale: Locale; liveAvailable: boolean; schoolSession?: boolean;
 }) {
-  const [entries, setEntries] = useDemoStore<ChatEntry[]>(`tutor:${grade}:${subject}:${topic}`, []);
+  const [schoolEntries, setSchoolEntries] = useState<ChatEntry[]>([]);
+  const [demoEntries, setDemoEntries] = useDemoStore<ChatEntry[]>(`tutor:${grade}:${subject}:${topic}`, []);
+  const [entries, setEntries] = schoolSession ? [schoolEntries, setSchoolEntries] : [demoEntries, setDemoEntries];
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState(false);
@@ -103,7 +105,11 @@ export function Tutor({ grade, subject, topic, locale, liveAvailable }: {
         body: JSON.stringify({ question, grade, subject, topic, locale, live,
           history: live ? entries.filter(entry => entry.mode === "ai").slice(-3).map(({ prompt, reply }) => ({ prompt, reply })) : undefined }),
       });
-      if (!response.ok) throw new Error("Tutor request failed");
+      if (!response.ok) {
+        const failure = await response.json().catch(() => null);
+        setError(failure?.error ?? "Couldn’t reach the tutor. Try sending your message again.");
+        return;
+      }
       const result = await response.json() as Pick<ChatEntry, "reply" | "mode">;
       setEntries(current => [...current, { prompt: result.mode === "safety" ? "Message hidden for privacy and safety" : question, ...result }].slice(-20));
       setPrompt("");
@@ -116,8 +122,8 @@ export function Tutor({ grade, subject, topic, locale, liveAvailable }: {
   return <section className="panel lesson-panel tutor">
     <p className="eyebrow"><Sparkles size={16} /> {live ? "CONNECTED AI TUTOR" : "BUILT-IN DEMO TUTOR"}</p>
     <h2>Get help with {subject}</h2><p>Class {grade} · {chapter.title}{topic > 0 ? ` · ${chapter.topics[topic].title}` : ""}</p>
-    <p className="tutor-privacy">Use fictional details. Keep names, contact details and passwords out of messages. Chapter conversations are saved in this browser.</p>
-    {liveAvailable && <label className="check-label"><input type="checkbox" checked={live} disabled={busy} onChange={event => setLive(event.target.checked)} /> Use the configured live LLM. It receives your question, chapter context and recent live messages.</label>}
+    <p className="tutor-privacy">Use fictional details. Keep names, contact details and passwords out of messages. {schoolSession ? "School conversations clear when you leave this page." : "Chapter conversations are saved in this browser."}</p>
+    {liveAvailable && <label className="check-label"><input type="checkbox" checked={live} disabled={busy} onChange={event => setLive(event.target.checked)} /> Use the configured live LLM. It receives your question, chapter context and recent live questions.</label>}
     <div className="tab-row" lang={locale} aria-label="Suggested questions">{[copy.hint, copy.example, copy.steps].map(suggestion =>
       <button className="button secondary" key={suggestion} disabled={busy} onClick={() => setPrompt(suggestion)}>{suggestion}</button>)}</div>
     <div className="chat" role="log" aria-label="Conversation history" aria-busy={busy}>{entries.map((entry, index) => <div className="exchange" key={index}>

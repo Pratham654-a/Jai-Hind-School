@@ -1,7 +1,7 @@
-import { getTutor, liveTutorAvailable, parseTutorRequest, tutorSafety } from "@/lib/tutor";
+import { getTutor, liveTutorAvailable, parseTutorRequest } from "@/lib/tutor";
+import { getSchoolIdentity } from "@/lib/school-auth";
+import { runTutor } from "@/lib/tutor-service";
 
-let liveWindowStart = 0;
-let liveRequests = 0;
 const limit = 32_000;
 
 async function readPayload(request: Request): Promise<unknown> {
@@ -28,18 +28,25 @@ async function readPayload(request: Request): Promise<unknown> {
 export async function POST(request: Request) {
   const payload = parseTutorRequest(await readPayload(request));
   if (!payload) return Response.json({ error: "Choose a class and subject and enter a question of up to 1,000 characters." }, { status: 400 });
-  const guidance = tutorSafety(payload.question, payload.locale);
-  if (guidance) return Response.json(guidance);
-  const live = payload.live && liveTutorAvailable();
-  if (live) {
-    const now = Date.now();
-    if (now - liveWindowStart > 60_000) { liveWindowStart = now; liveRequests = 0; }
-    if (liveRequests >= 12) return Response.json({ error: "Live tutor request limit reached. The built-in demo is available." }, { status: 429 });
-    liveRequests++;
+  const origin = request.headers.get("origin");
+  const expectedOrigin = process.env.SCHOOL_APP_ORIGIN || new URL(request.url).origin;
+  if (payload.live && (request.headers.get("sec-fetch-site") === "cross-site" || (origin && origin !== expectedOrigin))) {
+    return Response.json({ error: "Use the school workspace to send a live request." }, { status: 403 });
   }
-  try {
-    return Response.json(await getTutor(live ? process.env : {}).answer(payload));
-  } catch {
-    return Response.json({ error: "The configured tutor is temporarily unavailable." }, { status: 502 });
-  }
+  return runTutor({
+    payload,
+    demo: getTutor({}),
+    live: liveTutorAvailable() ? getTutor() : undefined,
+    async authorize() {
+      const identity = await getSchoolIdentity(true);
+      if (identity.status === "unavailable") return "unavailable";
+      if (identity.status !== "authenticated") return "unauthenticated";
+      const reservation = await identity.client.rpc("reserve_school_tutor_request");
+      if (reservation.error) return "unavailable";
+      return reservation.data === true ? "granted" : "limited";
+    },
+    log(outcome) {
+      console.info(JSON.stringify({ event: "school-tutor", outcome }));
+    },
+  });
 }

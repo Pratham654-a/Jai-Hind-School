@@ -21,6 +21,7 @@ export default function Demo() {
   return <div className="theme-surface" data-theme={theme}><header className="site-header"><div className="page-width topbar"><Brand /><div className="header-actions" lang={locale}><LanguagePicker locale={locale} onChange={setLocale} /><ThemeSwitch theme={theme} onChange={setTheme} locale={locale} /><Link className="text-link" href="/"><ArrowLeft size={17} /> {messages[locale].home}</Link></div></div></header>
     <main id="main" className="page-width demo-page">
       <p className="eyebrow">JAI HIND LEARNING DEMO</p><h1>Choose a demo profile</h1><p>Explore with fictional data. No email or password required.</p>
+      <Link href="/sign-in" className="text-link">Sign in to a school account <ArrowRight size={16} /></Link>
       <div className="demo-grid">{choices.map(({ role, icon: Icon, description }, index) => <article className="panel demo-card" key={role}>
         <span className={`subject-icon tone-${index}`}><Icon size={25} /></span>
         <h2 className="capitalize">{role === "admin" ? "Administrator" : role}</h2><strong>{profiles[role].name}</strong><p>{description}</p>
