@@ -4,6 +4,7 @@ export const profiles = {
   student: { name: "Aarav Patil", detail: "Class 8 student" },
   teacher: { name: "Meera Kulkarni", detail: "Class 8 teacher" },
   parent: { name: "Neha Patil", detail: "Parent of Aarav Patil" },
+  admin: { name: "Anjali Deshmukh", detail: "Demo school administrator" },
 } satisfies Record<Role, { name: string; detail: string }>;
 
 export type StudyTask = { id: string; title: string; date: string; done: boolean };

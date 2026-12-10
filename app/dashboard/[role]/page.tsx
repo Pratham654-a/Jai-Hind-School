@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Dashboard } from "@/components/dashboard";
+import { liveTutorAvailable } from "@/lib/tutor";
 import { grades, roles, subjects, type Grade, type Role, type Subject } from "@/lib/catalog";
 
 export default async function DashboardPage({ params, searchParams }: {
@@ -11,5 +12,5 @@ export default async function DashboardPage({ params, searchParams }: {
   const { grade, subject, view } = await searchParams;
   const selected = Number(grade) as Grade;
   return <Dashboard role={role as Role} initialGrade={grades.includes(selected) ? selected : 8}
-    initialSubject={subjects.includes(subject as Subject) ? subject as Subject : undefined} initialView={view} />;
+    initialSubject={subjects.includes(subject as Subject) ? subject as Subject : undefined} initialView={view} liveTutor={liveTutorAvailable()} />;
 }

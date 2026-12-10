@@ -2,7 +2,7 @@ export const grades = [5, 6, 7, 8, 9, 10, 11, 12] as const;
 export type Grade = typeof grades[number];
 export const subjects = ["Mathematics", "Science", "English", "Social Studies"] as const;
 export type Subject = typeof subjects[number];
-export const roles = ["student", "teacher", "parent"] as const;
+export const roles = ["student", "teacher", "parent", "admin"] as const;
 export type Role = typeof roles[number];
 
 export type Lesson = {

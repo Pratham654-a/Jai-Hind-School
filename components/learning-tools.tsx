@@ -2,13 +2,17 @@
 
 import { useState, type FormEvent } from "react";
 import { BookOpen, CalendarDays, Check, CircleHelp, Send, Sparkles, Trash2 } from "lucide-react";
-import { getLesson, checkAnswer, type Grade, type Subject } from "@/lib/catalog";
+import { checkAnswer, type Grade, type Subject } from "@/lib/catalog";
+import { getChapter } from "@/lib/curriculum";
+import { workspaceMessages, type Locale } from "@/lib/i18n";
+import { useDemoStore } from "./use-demo-store";
 import type { StudyTask } from "@/lib/demo";
 
-export function LessonPanel({ grade, subject, read, onRead, onAttempt, preview }: {
-  grade: Grade; subject: Subject; read: boolean; onRead: () => void; onAttempt: (correct: boolean) => void; preview: boolean;
+export function LessonPanel({ grade, subject, topic, read, onRead, onAttempt, preview }: {
+  grade: Grade; subject: Subject; topic: number; read: boolean; onRead: () => void; onAttempt: (correct: boolean) => void; preview: boolean;
 }) {
-  const lesson = getLesson(grade, subject);
+  const current = getChapter(grade, subject).topics[topic];
+  const { lesson } = current;
   const [selected, setSelected] = useState<number>();
   const [submitted, setSubmitted] = useState(false);
   const correct = selected !== undefined && checkAnswer(lesson, selected);
@@ -16,8 +20,9 @@ export function LessonPanel({ grade, subject, read, onRead, onAttempt, preview }
   return <div className="learning-grid">
     <article className="panel lesson-panel">
       <p className="eyebrow"><BookOpen size={16} /> SAMPLE CHAPTER</p>
-      <h2>{lesson.title}</h2><p>{lesson.concept}</p>
+      <h2>{current.title}</h2><p>{lesson.concept}</p>
       <div className="example"><strong>Worked example</strong><p>{lesson.example}</p></div>
+      <details className="revision"><summary>Revision notes</summary><ul>{current.revision.map(note => <li key={note}>{note}</li>)}</ul></details>
       {!preview && <button className="button primary" onClick={onRead} disabled={read}><Check size={17} />{read ? "Lesson marked as read" : "Mark lesson as read"}</button>}
     </article>
     <form className="panel lesson-panel" onSubmit={event => {
@@ -72,13 +77,19 @@ export function Planner({ tasks, update, readOnly }: {
   </section>;
 }
 
-type ChatEntry = { prompt: string; reply: string; mode: string };
+type ChatEntry = { prompt: string; reply: string; mode: "demo" | "ai" | "safety" };
 
-export function Tutor({ grade, subject }: { grade: Grade; subject: Subject }) {
-  const [entries, setEntries] = useState<ChatEntry[]>([]);
+export function Tutor({ grade, subject, topic, locale, liveAvailable }: {
+  grade: Grade; subject: Subject; topic: number; locale: Locale; liveAvailable: boolean;
+}) {
+  const [entries, setEntries] = useDemoStore<ChatEntry[]>(`tutor:${grade}:${subject}:${topic}`, []);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState(false);
   const [error, setError] = useState("");
+  const copy = workspaceMessages[locale];
+  const chapter = getChapter(grade, subject);
+
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const question = prompt.trim();
@@ -89,11 +100,12 @@ export function Tutor({ grade, subject }: { grade: Grade; subject: Subject }) {
       const response = await fetch("/api/tutor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, grade, subject }),
+        body: JSON.stringify({ question, grade, subject, topic, locale, live,
+          history: live ? entries.filter(entry => entry.mode === "ai").slice(-3).map(({ prompt, reply }) => ({ prompt, reply })) : undefined }),
       });
       if (!response.ok) throw new Error("Tutor request failed");
-      const result = await response.json() as { reply: string; mode: string };
-      setEntries(current => [...current, { prompt: question, ...result }]);
+      const result = await response.json() as Pick<ChatEntry, "reply" | "mode">;
+      setEntries(current => [...current, { prompt: result.mode === "safety" ? "Message hidden for privacy and safety" : question, ...result }].slice(-20));
       setPrompt("");
     } catch {
       setError("Couldn’t reach the tutor. Try sending your message again.");
@@ -102,16 +114,21 @@ export function Tutor({ grade, subject }: { grade: Grade; subject: Subject }) {
     }
   }
   return <section className="panel lesson-panel tutor">
-    <p className="eyebrow"><Sparkles size={16} /> DEMO AI TUTOR</p>
-    <h2>Get help with {subject}</h2><p>Class {grade} · {getLesson(grade, subject).title}. Ask for a hint, an example, or an explanation.</p>
-    <div className="chat" aria-live="polite" aria-busy={busy}>{entries.map((entry, index) => <div className="exchange" key={index}>
+    <p className="eyebrow"><Sparkles size={16} /> {live ? "CONNECTED AI TUTOR" : "BUILT-IN DEMO TUTOR"}</p>
+    <h2>Get help with {subject}</h2><p>Class {grade} · {chapter.title}{topic > 0 ? ` · ${chapter.topics[topic].title}` : ""}</p>
+    <p className="tutor-privacy">Use fictional details. Keep names, contact details and passwords out of messages. Chapter conversations are saved in this browser.</p>
+    {liveAvailable && <label className="check-label"><input type="checkbox" checked={live} disabled={busy} onChange={event => setLive(event.target.checked)} /> Use the configured live LLM. It receives your question, chapter context and recent live messages.</label>}
+    <div className="tab-row" lang={locale} aria-label="Suggested questions">{[copy.hint, copy.example, copy.steps].map(suggestion =>
+      <button className="button secondary" key={suggestion} disabled={busy} onClick={() => setPrompt(suggestion)}>{suggestion}</button>)}</div>
+    <div className="chat" role="log" aria-label="Conversation history" aria-busy={busy}>{entries.map((entry, index) => <div className="exchange" key={index}>
       <p className="user-message"><strong>You</strong><br />{entry.prompt}</p>
-      <p className="tutor-message"><strong>{entry.mode === "demo" ? "Tutor · built-in demo" : "Tutor · configured AI"}</strong><br />{entry.reply}</p>
+      <p className="tutor-message"><strong>{entry.mode === "demo" ? "Tutor · built-in demo" : entry.mode === "ai" ? "Tutor · configured AI" : "Tutor · safety guidance"}</strong><br />{entry.reply}</p>
     </div>)}</div>
-    <form className="chat-form" onSubmit={ask}><label htmlFor="question">Your question</label>
-      <div><input id="question" value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Can you give me a hint?" maxLength={1000} required disabled={busy} />
-      <button className="button primary" disabled={busy || !prompt.trim()}><Send size={17} />{busy ? "Sending…" : "Send"}</button></div>
+    <form className="chat-form" onSubmit={ask}><label htmlFor="question" lang={locale}>{copy.question}{locale !== "en" && <span lang="en"> · Your question</span>}</label>
+      <div><input id="question" value={prompt} onChange={event => setPrompt(event.target.value)} placeholder={copy.hint} maxLength={1000} required disabled={busy} autoComplete="off" />
+      <button className="button primary" lang={locale} disabled={busy || !prompt.trim()}><Send size={17} />{busy ? "…" : copy.send}{!busy && locale !== "en" && <span lang="en"> · Send</span>}</button></div>
     </form>
+    <button className="button secondary" lang={locale} disabled={busy || !entries.length} onClick={() => setEntries([])}>{copy.clear}</button>
     {error && <p role="alert">{error}</p>}
   </section>;
 }

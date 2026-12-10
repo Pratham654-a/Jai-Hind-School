@@ -4,21 +4,29 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, ChartNoAxesCombined, Check, GraduationCap, Play, Sparkles, Users } from "lucide-react";
 import { BoardBadge, Brand, LanguagePicker, SubjectCards } from "./ui";
+import { ThemeSwitch, useTheme } from "./preferences";
 import { useDemoStore } from "./use-demo-store";
 import { messages, type Locale } from "@/lib/i18n";
 import { grades } from "@/lib/catalog";
 
+const landingCopy = {
+  en: { intro: "Build confidence, one chapter at a time. A friendly learning space for Maharashtra State Board students in Classes 5–12.", start: "Start learning", demo: "Explore demo" },
+  mr: { intro: "एका वेळी एक धडा शिकत आत्मविश्वास वाढवा. महाराष्ट्र राज्य मंडळाच्या इयत्ता ५ ते १२ च्या विद्यार्थ्यांसाठी अभ्यासाची जागा.", start: "अभ्यास सुरू करा", demo: "डेमो पाहा" },
+  hi: { intro: "एक-एक अध्याय के साथ आत्मविश्वास बढ़ाएँ। महाराष्ट्र राज्य बोर्ड की कक्षा ५ से १२ के विद्यार्थियों के लिए अध्ययन मंच।", start: "पढ़ाई शुरू करें", demo: "डेमो देखें" },
+} satisfies Record<Locale, Record<string, string>>;
+
 export function Landing() {
   const [locale, setLocale] = useDemoStore<Locale>("locale", "en");
+  const [theme, setTheme] = useTheme();
   const copy = messages[locale];
-  return <>
+  return <div className="theme-surface" data-theme={theme}>
     <header className="site-header">
-      <div className="page-width topbar">
+      <div className="page-width topbar landing-topbar">
         <Brand />
         <nav aria-label="Main navigation" lang={locale}>
           <Link href="/" aria-current="page">{copy.home}</Link><a href="#subjects">{copy.subjects}</a><a href="#why">{copy.why}</a>
         </nav>
-        <div className="header-actions" lang={locale}><LanguagePicker locale={locale} onChange={setLocale} /><Link className="button primary header-login" href="/demo">{copy.login}<ArrowUpRight size={16} /></Link></div>
+        <div className="header-actions" lang={locale}><LanguagePicker locale={locale} onChange={setLocale} /><ThemeSwitch theme={theme} onChange={setTheme} locale={locale} /><Link className="button primary header-login" href="/demo">{copy.login}<ArrowUpRight size={16} /></Link></div>
       </div>
     </header>
     <main id="main" className="page-width">
@@ -26,15 +34,15 @@ export function Landing() {
         <div className="hero-copy">
           <BoardBadge />
           <h1 id="hero-title">Learn at your<br className="hero-break" /> own <em>pace.</em></h1>
-          <p>Build confidence, one chapter at a time. A friendly learning space for Maharashtra State Board students in Classes 5–12.</p>
+          <p lang={locale}>{landingCopy[locale].intro}</p>
           <div className="hero-actions">
-            <Link className="button primary" href="/dashboard/student">Start learning <ArrowRight size={18} /></Link>
-            <Link className="button secondary" href="/demo"><Play size={16} /> Explore demo</Link>
+            <Link className="button primary" href="/dashboard/student">{landingCopy[locale].start} <ArrowRight size={18} /></Link>
+            <Link className="button secondary" href="/demo"><Play size={16} /> {landingCopy[locale].demo}</Link>
           </div>
           <span className="hero-note"><Check size={16} aria-hidden="true" /> Free demo · No account needed</span>
         </div>
         <div className="hero-art">
-          <Image src="/learning-hero.webp" alt="A student in a blue sweatshirt reading a yellow book" fill sizes="(max-width: 760px) 100vw, 560px" preload />
+          <Image src="/school-study.webp" alt="A student reads at a desk surrounded by books, a lamp and a plant" fill sizes="(max-width: 760px) 100vw, 560px" preload />
           <div className="hero-tag"><span><GraduationCap size={23} /></span><div><strong>Classes 5–12</strong><small>Lessons, quizzes and study goals</small></div></div>
         </div>
       </section>
@@ -58,8 +66,8 @@ export function Landing() {
           ].map(({ icon: Icon, title, text }) => <article className="panel feature" key={title}><Icon size={23} /><h3>{title}</h3><p>{text}</p></article>)}
         </div>
       </section>
-      <section className="community"><Users size={30} aria-hidden="true" /><div><h2>A place for students, teachers and parents</h2><p>Explore the three dashboards with fictional profiles.</p></div><Link href="/demo" className="button primary">Try a demo role <ArrowRight size={17} /></Link></section>
+      <section className="community"><Users size={30} aria-hidden="true" /><div><h2>One school, four perspectives</h2><p>Explore the student, teacher, parent and administrator workspaces with fictional data.</p></div><Link href="/demo" className="button primary">Try a demo role <ArrowRight size={17} /></Link></section>
     </main>
     <footer className="site-footer"><div className="page-width"><Brand /><p>Learning platform demo · Fictional profiles and sample lessons</p></div></footer>
-  </>;
+  </div>;
 }
