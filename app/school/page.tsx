@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SchoolAcademic, type SchoolAttempt, type SchoolBookmark, type SchoolEnrollment, type SchoolMock, type SchoolTeaching } from "./academic";
 import type { Combination } from "@/lib/academic";
+import type { CommunityEvent } from "@/lib/community";
 import { Brand } from "@/components/ui";
 import { Tutor } from "@/components/learning-tools";
 import { grades, subjects, type Grade, type Subject } from "@/lib/catalog";
@@ -45,8 +46,8 @@ export default async function SchoolPage({ searchParams }: {
   const student = profile.role === "student";
   const chapter = getChapter(grade, subject);
   const selected = chapter.topics[topic];
-  const [rooms, people, memberships, links, assignments, progress, goals, announcements, usage, offerings, enrollments, teaching, attempts, bookmarks, mocks] = await Promise.all([
-    client.from("classrooms").select("id, grade, name").order("grade").order("name").limit(100).returns<Classroom[]>(),
+  const [rooms, people, memberships, links, assignments, progress, goals, announcements, usage, offerings, enrollments, teaching, attempts, bookmarks, mocks, communityDates] = await Promise.all([
+    client.from("classrooms").select("id, grade, name, division").order("grade").order("name").limit(100).returns<Classroom[]>(),
     client.from("school_profiles").select("id, school_id, display_name, role").order("display_name").limit(200).returns<SchoolProfile[]>(),
     client.from("classroom_members").select("classroom_id, profile_id, role").limit(500).returns<Membership[]>(),
     admin ? client.from("parent_students").select("parent_id, student_id").limit(500).returns<ParentLink[]>() : null,
@@ -61,7 +62,11 @@ export default async function SchoolPage({ searchParams }: {
     client.from("academic_attempts").select("id, student_id, combination_id, lesson_id, correct").order("created_at", { ascending: false }).limit(500).returns<SchoolAttempt[]>(),
     student ? client.from("academic_bookmarks").select("combination_id, lesson_id").limit(500).returns<SchoolBookmark[]>() : null,
     student || profile.role === "parent" ? client.from("academic_mocks").select("student_id, combination_id, score, total").order("created_at", { ascending: false }).limit(200).returns<SchoolMock[]>() : null,
+    profile.role === "parent" ? client.rpc("community_calendar") : null,
   ]);
+  const today = new Date().toISOString().slice(0,10);
+  const upcomingDates = Array.isArray(communityDates?.data) ? (communityDates.data as CommunityEvent[])
+    .filter(item => item.date >= today).sort((a,b) => a.date.localeCompare(b.date)).slice(0,5) : [];
   const usageRows: Usage[] = Array.isArray(usage?.data) ? usage.data : [];
   const combinations = offerings.data ?? [];
   const enrolled = student ? combinations.find(item => item.id === enrollments.data?.find(row => row.student_id === profile.id)?.combination_id) : undefined;
@@ -78,6 +83,7 @@ export default async function SchoolPage({ searchParams }: {
       <header className="workspace-heading"><p className="eyebrow uppercase">{profile.role} · School account</p><h1>Welcome, {profile.display_name}</h1><p>School records are shared only with authorized accounts.</p></header>
       <nav className="tab-row" aria-label="School workspace">
         <a className="button secondary" href="#classes">Classrooms</a>
+        <Link className="button secondary" href="/school/community">School community and calendar</Link>
         <a className="button secondary" href="#assignments">Assignments</a>
         <a className="button secondary" href="#announcements">Announcements</a>
         <a className="button secondary" href="#progress">Progress</a>
@@ -90,6 +96,12 @@ export default async function SchoolPage({ searchParams }: {
       {failed ? <p role="alert">Some school records could not be loaded. Verify that the school database migrations are applied and try again.</p> : <>
         <SchoolClassrooms classrooms={rooms.data ?? []} people={people.data ?? []} memberships={memberships.data ?? []} links={links?.data ?? []} admin={admin} />
         <SchoolAssignments classrooms={rooms.data ?? []} assignments={assignments.data ?? []} quizzes={(assignments.data ?? []).flatMap(item => item.school_quizzes ?? [])} submissions={(assignments.data ?? []).flatMap(item => item.assignment_submissions)} people={people.data ?? []} profile={profile} offerings={activeOfferings} />
+        {profile.role === "parent" && <section className="panel workspace-card"><h2>Relevant academic deadlines</h2>
+          {upcomingDates.length > 0 ? <ul className="record-list">
+            {upcomingDates.map(item => <li key={item.id}><strong>{item.title}</strong><time dateTime={item.date}>{item.date}</time></li>)}
+          </ul> : <p>Open the private school calendar to review approved dates.</p>}
+          <Link href="/school/community" className="button secondary">Open private calendar</Link>
+        </section>}
         <SchoolAnnouncements items={announcements.data ?? []} staff={staff} />
         <section className="panel workspace-card" id="progress"><h2>Curriculum progress</h2>
           {progress.data?.length ? <ul className="record-list">{progress.data.map(item => <li key={`${item.user_id}:${item.grade}:${item.subject}:${item.topic}`}>

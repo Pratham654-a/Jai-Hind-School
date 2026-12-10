@@ -331,3 +331,16 @@ meter::-webkit-meter-optimum-value { background: var(--primary); }
 .academic-options { display: grid; gap: .35rem 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); margin-block: .65rem; }
 .academic-draft { display: grid; gap: .35rem; margin-block: .65rem; }
 .academic-draft textarea { width: 100%; border: 1px solid var(--line); border-radius: .55rem; padding: .6rem; }
+
+.community-layout { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0,1fr); }
+.community-layout > *, .community-workspace { min-width: 0; }
+.community-channels { display: grid; gap: .4rem; }
+.community-channels .button { justify-content: space-between; white-space: normal; text-align: start; }
+.community-thread { padding: .7rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.community-thread:last-child { border-bottom: 0; }
+.community-post { padding: .6rem 0; }
+.community-reply { border-left: 2px solid var(--line); padding-left: .8rem; margin-left: .5rem; }
+.community-text { white-space: pre-wrap; }
+.community-post .status-chip { display: inline-flex; align-items: center; gap: .35rem; }
+@media (min-width: 800px) { .community-layout { grid-template-columns: minmax(200px, 255px) minmax(0,1fr); } }
+.community-avatar { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--tint); color: var(--primary); margin-inline-end: .5rem; font-size: .75rem; }

@@ -27,8 +27,19 @@ export async function manageClass(data: FormData) {
   const { client, profile } = await requireRole(["admin"]);
   const grade = Number(field(data, "grade"));
   const name = field(data, "name");
-  if (!grades.includes(grade as Grade) || !name || name.length > 80) finish("invalid", "classes");
-  const { error } = await client.from("classrooms").insert({ school_id: profile.school_id, grade, name });
+  const division = field(data, "division");
+  if (division.length > 40 || !grades.includes(grade as Grade) || !name || name.length > 80) finish("invalid", "classes");
+  const { error } = await client.from("classrooms").insert({ school_id: profile.school_id, grade, name, division: division || null });
+  finish(error ? "failed" : "saved", "classes");
+}
+
+export async function setDivision(data: FormData) {
+  const { client } = await requireRole(["admin"]);
+  const classroom = field(data, "classroom");
+  const division = field(data, "division");
+  if (!uuid.test(classroom) || division.length > 40) finish("invalid", "classes");
+  const { error } = await client.rpc("community_set_division", { p_classroom: classroom, p_division: division || null });
+  if (!error) revalidatePath("/school/community");
   finish(error ? "failed" : "saved", "classes");
 }
 

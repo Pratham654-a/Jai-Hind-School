@@ -5,9 +5,9 @@ import type { AcademicSubject, Combination } from "@/lib/academic";
 import type { Grade } from "@/lib/catalog";
 import { grades, subjects } from "@/lib/catalog";
 import type { SchoolProfile } from "@/lib/school-auth";
-import { manageClass, manageRelationship, manageStudyPlan, publishAnnouncement, publishAssignment, submitAssignment } from "./actions";
+import { manageClass, manageRelationship, manageStudyPlan, publishAnnouncement, publishAssignment, setDivision, submitAssignment } from "./actions";
 
-export type Classroom = { id: string; grade: Grade; name: string };
+export type Classroom = { id: string; grade: Grade; name: string; division?: string | null };
 export type Membership = { classroom_id: string; profile_id: string; role: "student" | "teacher" };
 export type ParentLink = { parent_id: string; student_id: string };
 export type Assignment = { id: string; classroom_id: string; title: string; instructions: string; subject: AcademicSubject; due_date: string; combination_id?: string | null };
@@ -28,6 +28,7 @@ export function SchoolClassrooms({ classrooms, people, memberships, links, admin
     {admin && <>
       <form className="editor-form" action={manageClass}>
         <label>Classroom name<input name="name" maxLength={80} required /></label>
+        <label>Division label (optional)<input name="division" maxLength={40} /></label>
         <label>Class<select name="grade" defaultValue={8}>{grades.map(grade => <option key={grade} value={grade}>{grade}</option>)}</select></label>
         <div className="wide"><button className="button primary">Create classroom</button></div>
       </form>
@@ -50,7 +51,10 @@ export function SchoolClassrooms({ classrooms, people, memberships, links, admin
       </form>}
     </>}
     {classrooms.length ? <ul className="record-list">{classrooms.map(room => <li key={room.id} className="school-room">
-      <strong>Class {room.grade} · {room.name}</strong>
+      <strong>Class {room.grade} · {room.name}{room.division && ` · Division ${room.division}`}</strong>
+      {admin && <form action={setDivision} className="editor-form"><input type="hidden" name="classroom" value={room.id} />
+        <label>Division label for {room.name}<input name="division" maxLength={40} defaultValue={room.division ?? ""} /></label>
+        <div><button className="button secondary">Save division</button></div></form>}
       {memberships.filter(member => member.classroom_id === room.id).map(member => <div className="list-heading" key={member.profile_id}>
         <span>{names.get(member.profile_id) ?? "Class member"} · {member.role}</span>
         {admin && <RemoveLink type={member.role} first={room.id} second={member.profile_id} label={`${names.get(member.profile_id) ?? "member"} from ${room.name}`} />}

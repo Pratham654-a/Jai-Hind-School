@@ -19,7 +19,7 @@ async function smoke() {
     role, email: required(`TEST_SCHOOL_${role}_EMAIL`), password: required(`TEST_SCHOOL_${role}_PASSWORD`),
   }));
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
-  const stamp = Date.now();
+  const stamp = Date.now().toString(36);
   const title = `Fictional integration quiz ${stamp}`;
   const announcement = `Fictional integration notice ${stamp}`;
   const goal = `Fictional integration goal ${stamp}`;

@@ -27,5 +27,6 @@ export default function Demo() {
         <h2 className="capitalize">{role === "admin" ? "Administrator" : role}</h2><strong>{profiles[role].name}</strong><p>{description}</p>
         <Link className="button primary" href={`/dashboard/${role}`}>Continue as {role} <ArrowRight size={16} /></Link>
       </article>)}</div>
+    <div className="tab-row"><Link className="button secondary" href="/demo/community">Open school community demo</Link></div>
     </main></div>;
 }

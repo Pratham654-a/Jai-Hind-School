@@ -170,7 +170,8 @@ export function Dashboard({ role, initialGrade, initialSubject, initialView, liv
         </>}
         {view === "classroom" && <Directory school={school} update={setSchool} teacher />}
         {view === "directory" && <Directory school={school} update={setSchool} />}
-        {view === "school" && <SchoolLife school={school} role={role} grade={enrolled?.grade ?? (role === "parent" ? 8 : grade)} update={setSchool} />}
+        {view === "school" && <><Link className="button secondary" href="/demo/community">School community and calendar demo</Link>
+          <SchoolLife school={school} role={role} grade={enrolled?.grade ?? (role === "parent" ? 8 : grade)} update={setSchool} /></>}
       </main>
     </div>
   </div>;
