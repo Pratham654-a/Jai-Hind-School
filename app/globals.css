@@ -346,6 +346,15 @@ meter::-webkit-meter-optimum-value { background: var(--primary); }
 .community-avatar { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--tint); color: var(--primary); margin-inline-end: .5rem; font-size: .75rem; }
 
 .secretary-workspace .secretary-text { white-space: pre-line; overflow-wrap: anywhere; }
+.safe-markdown { overflow-wrap: anywhere; }
+.safe-markdown h3, .safe-markdown h4 { margin: .65rem 0 .25rem; color: var(--ink); font-weight: 780; }
+.safe-markdown h3 { font-size: 1rem; }
+.safe-markdown h4 { font-size: .94rem; }
+.safe-markdown p { margin: .35rem 0; line-height: 1.55; }
+.safe-markdown ul, .safe-markdown ol { margin: .35rem 0 .7rem; padding-left: 1.4rem; }
+.safe-markdown li { margin-block: .2rem; }
+.safe-markdown code { padding: .08rem .25rem; border-radius: 4px; background: var(--soft); }
+.pwa-notice { position: fixed; z-index: 20; inset: auto 1rem 1rem; max-width: 32rem; margin-inline: auto; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .75rem; background: white; color: var(--ink); box-shadow: 0 6px 24px #17213d22; }
 .secretary-workspace .secretary-status:empty { height: 0; margin-top: -14px; }
 .secretary-workspace svg { vertical-align: middle; }
 .secretary-workspace details summary { cursor: pointer; }

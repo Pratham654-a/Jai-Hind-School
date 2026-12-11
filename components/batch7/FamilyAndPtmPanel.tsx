@@ -193,7 +193,7 @@ export function FamilyAndPtmPanel({
 
           <div className="stat-grid">
             <article className="panel stat">
-              <strong>{childAttendance.percentage}%</strong>
+              <strong>{childAttendance.percentage === null ? copy.noAttendance : `${childAttendance.percentage}%`}</strong>
               <span>{activeChild.name} attendance</span>
             </article>
             <article className="panel stat">

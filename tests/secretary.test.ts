@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { PGlite, type Transaction } from "@electric-sql/pglite";
-import { detectSecretaryKind, emptyDraft, secretaryLesson, validateDraft } from "../lib/secretary";
+import { detectSecretaryKind, emptyDraft, localDraft, localParentSummary, secretaryLesson, validateDraft } from "../lib/secretary";
+import { demoSecretaryEvidence, emptyWorkspace } from "../lib/secretary-workspace";
 
 test("secretary drafts are bounded, multilingual and degrade safely from a mock provider", async t => {
   const lesson = secretaryLesson(8, "General", "Mathematics", "8:General:Mathematics:0");
@@ -33,6 +34,58 @@ test("secretary drafts are bounded, multilingual and degrade safely from a mock 
     assert.equal(result?.mode, mode);
   }
   assert.equal(fetchMock.mock.callCount(), 3);
+});
+
+test("offline secretary drafts are structured by action and parent summaries use only recorded evidence", async () => {
+  const homework = localDraft("homework", "Create homework on fractions.", "en");
+  assert.match(homework.title, /fractions/i);
+  assert.match(homework.body, /## Learning goal[\s\S]+## Tasks[\s\S]+## Submit/);
+  assert.doesNotMatch(homework.body, /Create homework on fractions/i);
+  assert.match(homework.rubric, /Reasoning/);
+
+  const quiz = localDraft("quiz", "Create a quiz about fractions.", "en");
+  assert.match(quiz.question, /fractions/i);
+  assert.equal(new Set([quiz.first, quiz.second, quiz.third]).size, 3);
+  assert.equal(quiz.answer, "0");
+
+  const announcement = localDraft("announcement", "Announce a science fair on 2030-02-14.", "en");
+  assert.match(announcement.body, /## Update[\s\S]+## Next step[\s\S]+## Date[\s\S]+2030-02-14/);
+  assert.match(localDraft("revision", "Prepare revision on fractions.", "mr").body, /## अध्ययन उद्दिष्ट/);
+  assert.match(localDraft("lesson", "Make a lesson plan about fractions.", "hi").body, /## अध्ययन उद्देश्य/);
+  assert.match(localDraft("scheduled", "Schedule a worksheet on fractions 2030-02-14.", "en").body, /## Tasks/);
+  assert.match(localDraft("feedback", "Draft feedback for the answer.", "en").body, /## Learning goal/);
+  assert.equal(await generateSecretaryDraft("parent", "Write a report for this learner", "en"), undefined);
+
+  const noRecords = demoSecretaryEvidence(emptyWorkspace, "learner-demo", "demo-room", "weekly", "2030-02-14");
+  assert.equal(noRecords.due, 0);
+  assert.equal(noRecords.assessed, 0);
+  assert.equal(noRecords.averageGrade, null);
+  const emptyReport = localParentSummary(noRecords, "en", "weekly");
+  assert.match(emptyReport.body, /No homework due/);
+  assert.match(emptyReport.body, /No graded quiz results recorded/);
+  assert.match(emptyReport.body, /No written grades recorded/);
+  assert.doesNotMatch(emptyReport.body, /(?:\d+\/\d+|\d+%)/);
+
+  const workspace = {
+    ...emptyWorkspace,
+    homework: [{
+      id: "fictional-assignment", title: "Fractions", subject: "Mathematics", instructions: "Show steps.",
+      rubric: "Reasoning", due_date: "2030-02-14", classroom_id: "demo-room", combination_id: null, release: null,
+      eligible: [{ id: "learner-demo", name: "Fictional learner" }],
+      work: [{ student: "learner-demo", name: "Fictional learner", response: "A worked example.", feedback: null, grade: 84, submitted: "2030-02-13" }],
+    }],
+    gaps: [{ lesson_id: "sample", grade: 8 as const, stream: "General" as const, subject: "Science" as const, attempts: 3, missed: 1 }],
+  };
+  const recorded = demoSecretaryEvidence(workspace, "learner-demo", "demo-room", "weekly", "2030-02-14");
+  assert.equal(recorded.completed, 1);
+  assert.equal(recorded.due, 1);
+  assert.equal(recorded.assessed, 3);
+  assert.equal(recorded.correct, 2);
+  assert.equal(recorded.averageGrade, 84);
+  const report = localParentSummary(recorded, "en", "weekly");
+  assert.match(report.body, /1\/1 assignments completed/);
+  assert.match(report.body, /2\/3 answers correct/);
+  assert.match(report.body, /Average: 84%/);
 });
 
 const id = (n: number) => `66000000-0000-4000-8000-${String(n).padStart(12,"0")}`;

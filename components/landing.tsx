@@ -10,9 +10,9 @@ import { messages, type Locale } from "@/lib/i18n";
 import { grades } from "@/lib/catalog";
 
 const landingCopy = {
-  en: { intro: "Build confidence, one chapter at a time. A friendly learning space for Maharashtra State Board students in Classes 5–12.", start: "Start learning", demo: "Explore demo" },
-  mr: { intro: "एका वेळी एक धडा शिकत आत्मविश्वास वाढवा. महाराष्ट्र राज्य मंडळाच्या इयत्ता ५ ते १२ च्या विद्यार्थ्यांसाठी अभ्यासाची जागा.", start: "अभ्यास सुरू करा", demo: "डेमो पाहा" },
-  hi: { intro: "एक-एक अध्याय के साथ आत्मविश्वास बढ़ाएँ। महाराष्ट्र राज्य बोर्ड की कक्षा ५ से १२ के विद्यार्थियों के लिए अध्ययन मंच।", start: "पढ़ाई शुरू करें", demo: "डेमो देखें" },
+  en: { intro: "Build confidence, one chapter at a time. A friendly learning space for Maharashtra State Board students in Classes 5–12.", start: "Start learning", demo: "Explore demo", install: "Install the app" },
+  mr: { intro: "एका वेळी एक धडा शिकत आत्मविश्वास वाढवा. महाराष्ट्र राज्य मंडळाच्या इयत्ता ५ ते १२ च्या विद्यार्थ्यांसाठी अभ्यासाची जागा.", start: "अभ्यास सुरू करा", demo: "डेमो पाहा", install: "अॅप स्थापित करा" },
+  hi: { intro: "एक-एक अध्याय के साथ आत्मविश्वास बढ़ाएँ। महाराष्ट्र राज्य बोर्ड की कक्षा ५ से १२ के विद्यार्थियों के लिए अध्ययन मंच।", start: "पढ़ाई शुरू करें", demo: "डेमो देखें", install: "ऐप इंस्टॉल करें" },
 } satisfies Record<Locale, Record<string, string>>;
 
 export function Landing() {
@@ -68,6 +68,6 @@ export function Landing() {
       </section>
       <section className="community"><Users size={30} aria-hidden="true" /><div><h2>One school, four perspectives</h2><p>Explore the student, teacher, parent and administrator workspaces with fictional data.</p></div><Link href="/demo" className="button primary">Try a demo role <ArrowRight size={17} /></Link></section>
     </main>
-    <footer className="site-footer"><div className="page-width"><Brand /><p>Learning platform demo · Fictional profiles and sample lessons</p></div></footer>
+    <footer className="site-footer"><div className="page-width"><Brand /><p>Learning platform demo · Fictional profiles and sample lessons</p><Link className="text-link" href="/install" lang={locale}>{landingCopy[locale].install}</Link></div></footer>
   </div>;
 }

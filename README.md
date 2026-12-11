@@ -9,6 +9,7 @@ A private, interactive school LMS demonstration for Maharashtra State Board lear
 ### Run locally
 
 Use Node.js 22 or newer.
+In Windows PowerShell, use `npm.cmd` in place of `npm` in these commands.
 
 ```sh
 npm ci
@@ -95,6 +96,8 @@ Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an installed Chromium binary. Playwr
 
 The default suite runs without external credentials. PGlite tests cover all six migrations with synthetic Auth roles, and browser tests cover desktop and mobile fictional workflows and axe checks. Provider tests use controlled mocks.
 
+The Playwright web server explicitly clears Supabase and model-provider settings, so browser tests stay local even when a developer has a private `.env.local`. The PWA browser test checks the manifest, install guide, service-worker headers and offline navigation. It confirms the only service-worker cache entry is the generic `/offline.html` page; authenticated pages and API responses are network-only.
+
 For the opt-in live school smoke test, provision a **disposable** school with linked teacher, student, parent and administrator accounts, plus an unrelated student in another school. Start the configured app. Set `TEST_SCHOOL_APP_URL` and each `TEST_SCHOOL_{TEACHER,STUDENT,PARENT,ADMIN,UNRELATED}_{EMAIL,PASSWORD}` pair in a private shell, then run `npm run test:live`. This intentionally creates fictional assignment, progress, plan and announcement records and checks that the unrelated account cannot read them. Keep live test credentials outside the repository.
 
 For a deterministic connected-tutor smoke test against a local mock provider, set `TEST_SCHOOL_TUTOR_EXPECTED` to a known reply substring. The smoke test also verifies that anonymous callers are rejected and that a successful authenticated request appears in the administrator's usage report. Leave that variable unset when running against a school without a configured test LLM.
@@ -150,7 +153,7 @@ The authenticated school navigation now connects the curriculum, community, Secr
 - Keep `TUTOR_PROVIDER=demo` and `SECRETARY_CONNECTED=false` for a school demo. A local OpenAI-compatible mock can use the existing tutor settings for automated checks. Keep provider API keys server-side. Authenticated Secretary dictation is disabled in this release. Fictional-mode dictation can use the browser recognition service, so exercise typed input or the unavailable/denied fallback until privacy and device verification is complete.
 - Keep attendance CSVs, QR verification tokens, emergency contacts, safeguarding records, and PTM notes inside their authorized contexts. QR codes are identifiers and confer no access. Review uploaded PDFs and keep records access and retention policies in place. PDF envelope checks do not scan for malware. Content filters require adult moderation, child-safety escalation procedures, and review in all supported languages.
 
-### Six-account school demo
+### School demonstration checklist (six fictional accounts)
 
 Create confirmed fictional Auth accounts with unique disposable passwords. Assign roles and links through the trusted provisioning flow above. Keep credentials out of Git and share them privately with the demo operator.
 
@@ -170,3 +173,15 @@ Create confirmed fictional Auth accounts with unique disposable passwords. Assig
 5. Check desktop and mobile layouts, English/Marathi/Hindi controls, and keyboard navigation. Sign out between roles and clear fictional browser state on shared devices.
 
 For live checks against a **disposable local** stack, use the five role credential pairs documented above and run `npm run test:live` and `npm run test:secretary:live`. For `npm run test:operations:live`, also set `TEST_BATCH8_ROOM` to the assigned Division A classroom UUID, `TEST_BATCH8_STUDENT` to the linked learner UUID and `TEST_BATCH8_OTHER_STUDENT` to the unlinked Division B learner UUID. The smoke test writes temporary attendance, QR and PTM records. Use a fresh test fixture for repeatable runs.
+
+## Progressive Web App and offline privacy
+
+The app exposes a web manifest at `/manifest.webmanifest`, branded 192px and 512px icons, and a service worker at `/sw.js`. Open `/install` for English, Marathi and Hindi installation steps. Installation requires HTTPS (localhost is suitable for local testing) and browser support; iOS installation is manual through Safari's **Share → Add to Home Screen** flow. The browser controls its own install prompt, so the prompt and final device installation still need manual verification on the school's supported phones and browsers.
+
+The worker caches only a generic, language-inclusive offline screen. It makes page navigations network-only with `no-store`, never saves app HTML, authenticated pages, private records, API responses, credentials or user-specific state. Offline access to the learning workspace is intentionally unavailable; users must reconnect to view school data. Uninstalling or clearing site data removes the worker and its generic cache.
+
+## Private rehearsal and production boundary
+
+For a private rehearsal, use fictional accounts and a private HTTPS origin. Configure only `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SCHOOL_APP_ORIGIN` and `SCHOOL_COOKIE_SECURE` for the application; do not add a service-role key. Disable public sign-ups, restrict Auth redirects, keep `school_private` outside exposed schemas, and set `TUTOR_PROVIDER=demo` and `SECRETARY_CONNECTED=false`. Keep credentials in the deployment's secret store, never in Git, logs, browser storage or demonstration material.
+
+Before any real-student production use, obtain school and parent/guardian approvals, complete a school-led privacy and legal review, set retention/deletion and incident-response rules, train authorized moderators, establish safeguarding escalation and document-review procedures, validate backup/restore and account recovery, and test the exact hosted Auth/PostgREST configuration on an approved private staging copy. This repository's PGlite tests exercise the PostgreSQL migrations and RLS using synthetic claims, but they do not replace a live disposable Supabase Auth/PostgREST rehearsal. Do not apply migrations to an existing or hosted database without an operator reviewing its migration ledger and approving the change.

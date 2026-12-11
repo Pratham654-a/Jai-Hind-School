@@ -363,8 +363,8 @@ export function SchoolOperations({
 
         <div className="stat-grid">
           <article className="panel stat">
-            <strong>{overallSummary.percentage}%</strong>
-            <span>Attendance rate ({overallSummary.band === "below" ? "Below minimum" : overallSummary.band === "warning" ? "Needs attention" : "On track"})</span>
+            <strong>{overallSummary.percentage === null ? "No records" : `${overallSummary.percentage}%`}</strong>
+            <span>Attendance rate ({overallSummary.band === "none" ? "No records" : overallSummary.band === "below" ? "Below minimum" : overallSummary.band === "warning" ? "Needs attention" : "On track"})</span>
           </article>
           <article className="panel stat">
             <strong>{overallSummary.present + overallSummary.late}</strong>
@@ -476,7 +476,7 @@ export function SchoolOperations({
               {monthlySummary.map(item => (
                 <li key={item.month}>
                   <strong>{item.month}</strong>
-                  <span>{item.summary.percentage}% · {item.summary.present}P / {item.summary.late}L / {item.summary.excused}E / {item.summary.absent}A</span>
+                  <span>{item.summary.percentage === null ? "No records" : `${item.summary.percentage}%`} · {item.summary.present}P / {item.summary.late}L / {item.summary.excused}E / {item.summary.absent}A</span>
                 </li>
               ))}
             </ul>

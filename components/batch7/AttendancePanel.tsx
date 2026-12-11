@@ -240,7 +240,7 @@ export function AttendancePanel({
     : auditHistory;
 
   const bandLabel =
-    overall.band === "below" ? copy.belowThreshold : overall.band === "warning" ? copy.atWarning : copy.onTrack;
+    overall.band === "none" ? copy.noAttendance : overall.band === "below" ? copy.belowThreshold : overall.band === "warning" ? copy.atWarning : copy.onTrack;
 
   return (
     <div className="workspace-stack">
@@ -261,7 +261,7 @@ export function AttendancePanel({
 
         <div className="stat-grid">
           <article className="panel stat">
-            <strong>{overall.percentage}%</strong>
+            <strong>{overall.percentage === null ? copy.noAttendance : `${overall.percentage}%`}</strong>
             <span>{bandLabel}</span>
           </article>
           <article className="panel stat">
@@ -274,7 +274,7 @@ export function AttendancePanel({
           </article>
         </div>
 
-        {overall.band !== "ok" && (
+        {(overall.band === "below" || overall.band === "warning") && (
           <p className="tutor-privacy" role="status">
             <ShieldAlert size={16} aria-hidden="true" style={{ display: "inline", marginRight: 6 }} />
             Attendance alert: {overall.percentage}% is {overall.band === "below" ? `below the ${thresholds.minimumPercent}% minimum` : `approaching the ${thresholds.warningPercent}% warning threshold`}.
@@ -360,9 +360,9 @@ export function AttendancePanel({
                 <li key={item.month}>
                   <div className="list-heading">
                     <strong>{item.month}</strong>
-                    <span>{item.summary.percentage}% · {item.summary.present}P / {item.summary.late}L / {item.summary.excused}E / {item.summary.absent}A</span>
+                    <span>{item.summary.percentage ?? copy.noAttendance}{item.summary.percentage !== null && "%"} · {item.summary.present}P / {item.summary.late}L / {item.summary.excused}E / {item.summary.absent}A</span>
                   </div>
-                  <meter min={0} max={100} value={item.summary.percentage} aria-label={`${item.month} attendance percentage`} />
+                  <meter min={0} max={100} value={item.summary.percentage ?? 0} aria-label={`${item.month} ${item.summary.percentage === null ? copy.noAttendance : `${item.summary.percentage}%`}`} />
                 </li>
               ))}
             </ul>

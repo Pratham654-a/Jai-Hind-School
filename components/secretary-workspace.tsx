@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, CalendarClock, ClipboardList, Mic, NotebookPen } from "lucide-react";
 import { lessonsFor, type AcademicSubject } from "@/lib/academic";
+import { SafeMarkdown } from "@/components/safe-markdown";
 import type { Role } from "@/lib/catalog";
 import type { CommunityGroup } from "@/lib/community";
 import type { Locale } from "@/lib/i18n";
-import { assignmentKinds, detectSecretaryKind, emptyDraft, localDraft, secretaryKinds, secretaryLabels, secretaryLesson, secretarySafe, validateDraft, type Draft, type SecretaryKind } from "@/lib/secretary";
-import { indiaDate, type Calendar, type Context, type Destination, type Evidence, type History, type Homework, type Learner, type Workspace } from "@/lib/secretary-workspace";
+import { assignmentKinds, detectSecretaryKind, emptyDraft, localDraft, localParentSummary, secretaryKinds, secretaryLabels, secretaryLesson, secretarySafe, validateDraft, type Draft, type SecretaryKind } from "@/lib/secretary";
+import { demoSecretaryEvidence, indiaDate, type Calendar, type Context, type Destination, type Evidence, type History, type Homework, type Learner, type Workspace } from "@/lib/secretary-workspace";
 import { secretaryCopy } from "./secretary-copy";
 
 type Recognition = {
@@ -119,6 +120,7 @@ export function SecretaryWorkspace({ role, workspace, contexts = [], learners = 
   async function generate() {
     const type = kind === "auto" ? detectSecretaryKind(instruction) : kind;
     if (!instruction.trim() || !secretarySafe(instruction)) throw new Error("Invalid instruction");
+    if (type === "parent") { await evidence(); return; }
     if (demo) revealDraft(localDraft(type, instruction, locale, lessonOptions.find(item => item.id === lessonId)), type, "local");
     else {
       const result = await requestAcademics({ operation: "generate", ...destination, kind, instruction, locale, lesson: lessonId });
@@ -129,15 +131,9 @@ export function SecretaryWorkspace({ role, workspace, contexts = [], learners = 
   async function evidence() {
     if (!destination.student) throw new Error("Select learner");
     const records: Evidence = demo
-      ? { since: overdue, due: 3, completed: 2, assessed: 1, correct: 1, writtenAssessed: 0, averageGrade: null, strengths: ["Mathematics"], review: ["Science"] }
+      ? demoSecretaryEvidence(data, destination.student, destination.room, destination.period, overdue)
       : await requestAcademics({ operation: "evidence", ...destination });
-    const body = [
-      records.since, `${c.reportCounts} · ${records.completed}/${records.due}`, `${c.quizCounts} · ${records.correct}/${records.assessed}`,
-      records.writtenAssessed ? `${c.written} · ${records.averageGrade}%` : "",
-      `${c.strengths} · ${records.strengths.join(", ") || c.noEvidence}`,
-      `${c.improve} · ${records.review.join(", ") || c.noEvidence}`, `${c.home} · ${c.homeTip}`,
-    ].filter(Boolean).join("\n");
-    revealDraft({ ...emptyDraft, title: secretaryLabels[locale].parent, body }, "parent", "local");
+    revealDraft(localParentSummary(records, locale, destination.period), "parent", "local");
   }
 
   function open(item: History) {
@@ -290,7 +286,7 @@ export function SecretaryWorkspace({ role, workspace, contexts = [], learners = 
     <section className="panel workspace-card"><h2>{c.history}</h2>{data.history.length ? <ul className="assignment-list">
       {data.history.map(item => <li key={item.id}><h3>{item.payload.title}</h3><p>{secretaryLabels[locale][item.kind]} · {c[item.state]}</p>
         {item.state === "pending" ? <button className="button secondary" disabled={busy} onClick={() => open(item)}>{c.reviewExisting}</button>
-          : <details><summary>{c.preview}</summary><p className="secretary-text">{item.payload.body}</p></details>}
+          : <details><summary>{c.preview}</summary><SafeMarkdown className="secretary-text">{item.payload.body}</SafeMarkdown></details>}
         {!!item.audit?.length && <small>{item.audit.map(log => `${c[log.state as "proposed" | "approved" | "rejected"]} · ${log.at.slice(0, 10)}`).join(" / ")}</small>}
       </li>)}</ul> : <p>{c.empty}</p>}</section></>}
 
@@ -298,12 +294,12 @@ export function SecretaryWorkspace({ role, workspace, contexts = [], learners = 
       {shownHomework.length ? <ul className="assignment-list">{shownHomework.map(item => <li key={item.id}>
         <h3>{item.title}</h3><p>{item.subject} · {item.due_date}{item.release && item.release > overdue ? ` · ${c.scheduled} ${item.release}` :
           !item.work.length && item.due_date < overdue ? ` · ${c.overdue}` : ""}</p>
-        <p className="secretary-text">{item.instructions}</p><p>{c.rubric} · {item.rubric}</p>
+        <SafeMarkdown className="secretary-text">{item.instructions}</SafeMarkdown><p>{c.rubric} · {item.rubric}</p>
         {teacher && <p>{c.completion} · {item.work.length}/{item.eligible?.length ?? item.work.length}</p>}
         {activeRole !== "student" && item.eligible?.filter(learner => !item.work.some(work => work.student === learner.id)).map(learner =>
           <p key={learner.id}>{learner.name} · {item.due_date < overdue ? c.overdue : c.pending}</p>)}
         {item.work.map(work => <details key={work.student}><summary>{work.name} · {work.submitted.slice(0,10)}</summary>
-          <p className="secretary-text">{work.response}</p>{work.feedback && <p className="secretary-text">{work.feedback}{work.grade !== null && ` · ${work.grade}/100`}</p>}
+          <SafeMarkdown className="secretary-text">{work.response}</SafeMarkdown>{work.feedback && <SafeMarkdown className="secretary-text">{`${work.feedback}${work.grade !== null ? ` · ${work.grade}/100` : ""}`}</SafeMarkdown>}
           {teacher && <button className="button secondary" onClick={() => feedback(item, work.student)}>{c.suggest}</button>}</details>)}
         {activeRole === "student" && !item.work.length && <form className="editor-form" onSubmit={event => { event.preventDefault(); void run(() => submit(item)); }}>
           <label className="wide">{c.response}<textarea required rows={3} maxLength={3000} value={response[item.id] ?? ""}
@@ -313,7 +309,7 @@ export function SecretaryWorkspace({ role, workspace, contexts = [], learners = 
     </section>
     {demo && (demoNotices.length > 0 || demoQuizzes.length > 0) && <section className="panel workspace-card">
       <h2>{c.activities}</h2><ul className="assignment-list">
-        {demoNotices.map(item => <li key={item.id}><h3>{item.title}</h3>{item.due && <p>{item.due}</p>}<p className="secretary-text">{item.body}</p></li>)}
+        {demoNotices.map(item => <li key={item.id}><h3>{item.title}</h3>{item.due && <p>{item.due}</p>}<SafeMarkdown className="secretary-text">{item.body}</SafeMarkdown></li>)}
         {demoQuizzes.map(item => <li key={item.id}><h3>{item.draft.title}</h3><p>{item.draft.question} · {item.draft.due}</p>
           {item.selection !== undefined ? <p>{item.selection === Number(item.draft.answer) ? c.correct : c.improve}</p> :
             activeRole === "student" && <div className="tab-row">{[item.draft.first,item.draft.second,item.draft.third].map((option,index) =>
@@ -323,7 +319,7 @@ export function SecretaryWorkspace({ role, workspace, contexts = [], learners = 
       </ul></section>}
     {activeRole === "parent" && <section className="panel workspace-card"><h2>{c.reports}</h2>
       {data.reports.length ? <ul className="assignment-list">{data.reports.map(item => <li key={item.id}>
-        <h3>{item.title}</h3><p>{item.learner} · {item.period === "monthly" ? c.monthly : c.weekly} · {item.periodStart}</p><p className="secretary-text">{item.body}</p>
+        <h3>{item.title}</h3><p>{item.learner} · {item.period === "monthly" ? c.monthly : c.weekly} · {item.periodStart}</p><SafeMarkdown className="secretary-text">{item.body}</SafeMarkdown>
       </li>)}</ul> : <p>{c.reportEmpty}</p>}</section>}
     {activeRole === "student" && <section className="panel workspace-card"><h2>{c.gaps}</h2>
       {data.gaps.length ? <ol className="assignment-list">{data.gaps.map((item,index) => {

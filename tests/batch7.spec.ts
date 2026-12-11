@@ -81,6 +81,13 @@ test("student anonymous safeguarding feedback, admin operations, and accessibili
   await page.getByLabel("Warning alert (%)").fill("85");
   await page.getByRole("button", { name: "Save threshold settings" }).click();
   await expect(page.getByText("Attendance thresholds updated.")).toBeVisible();
+  await page.getByRole("combobox", { name: "Class", exact: true }).selectOption("12");
+  await page.getByLabel("Division", { exact: true }).fill("Z");
+  await page.getByRole("button", { name: "Save class division" }).click();
+  const noAttendance = page.getByRole("region", { name: "Attendance percentage by class division" })
+    .getByText("Class 12-Z", { exact: true }).locator("..").locator("..");
+  await expect(noAttendance).toContainText("No attendance records (0 records)");
+  await expect(noAttendance.locator("svg")).toHaveAttribute("aria-label", "Class 12-Z No attendance records");
 
   for (const route of [
     "/dashboard/student?view=attendance",

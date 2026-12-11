@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     const instruction = input.instruction;
     if (typeof instruction !== "string" || !instruction.trim() || instruction.length > 1300 || !secretarySafe(instruction)) return invalid();
     const kind = input.kind === "auto" ? detectSecretaryKind(instruction) : input.kind as SecretaryKind;
-    if (!secretaryKinds.includes(kind)) return invalid();
+    if (!secretaryKinds.includes(kind) || kind === "parent") return invalid();
     const { error } = await client.rpc("secretary_reserve", { p_room: room, p_combination: combination || null, p_subject: subject });
     if (error) return communityError(error.code);
     const [{ data: classroom }, { data: offering }] = await Promise.all([

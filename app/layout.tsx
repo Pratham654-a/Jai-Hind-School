@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PwaRegistration } from "@/components/pwa-registration";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><a className="skip" href="#main">Skip to content</a>{children}</body></html>;
+  return <html lang="en"><body><a className="skip" href="#main">Skip to content</a><PwaRegistration />{children}</body></html>;
 }

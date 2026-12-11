@@ -344,7 +344,7 @@ export function AdminOperationsPanel({
           <li><strong>Pending leave approvals</strong><span>{pendingLeavesCount}</span></li>
           <li><strong>Pending PTM requests</strong><span>{pendingPtmCount}</span></li>
           <li><strong>Open safeguarding / escalated feedback</strong><span>{openSafeguarding}</span></li>
-          <li><strong>School-wide attendance rate</strong><span>{overall.percentage}% ({overall.total} sessions)</span></li>
+          <li><strong>School-wide attendance rate</strong><span>{overall.percentage === null ? copy.noAttendance : `${overall.percentage}%`} ({overall.total} sessions)</span></li>
         </ul>
       </Card>
 
@@ -354,11 +354,11 @@ export function AdminOperationsPanel({
             <div key={item.label} className="chart-row">
               <div className="list-heading">
                 <strong>{item.label}</strong>
-                <span>{item.summary.percentage}% ({item.summary.total} records)</span>
+                <span>{item.summary.percentage === null ? copy.noAttendance : `${item.summary.percentage}%`} ({item.summary.total} records)</span>
               </div>
-              <svg viewBox="0 0 100 6" className="bar-svg" role="img" aria-label={`${item.label} ${item.summary.percentage}%`}>
+              <svg viewBox="0 0 100 6" className="bar-svg" role="img" aria-label={`${item.label} ${item.summary.percentage === null ? copy.noAttendance : `${item.summary.percentage}%`}`}>
                 <rect x={0} y={0} width={100} height={6} rx={3} fill="var(--tint)" />
-                <rect x={0} y={0} width={Math.max(4, item.summary.percentage)} height={6} rx={3} fill="var(--primary)" />
+                <rect x={0} y={0} width={item.summary.percentage === null ? 0 : Math.max(4, item.summary.percentage)} height={6} rx={3} fill="var(--primary)" />
               </svg>
             </div>
           ))}

@@ -201,8 +201,8 @@ export type AttendanceSummary = {
   late: number;
   excused: number;
   effectivePresent: number;
-  percentage: number;
-  band: "below" | "warning" | "ok";
+  percentage: number | null;
+  band: "below" | "warning" | "ok" | "none";
 };
 
 export function summarizeAttendance(
@@ -222,9 +222,9 @@ export function summarizeAttendance(
   const total = records.length;
   // Standard school policy: present, late, and approved excused leave count toward attendance percentage
   const effectivePresent = present + late + excused;
-  const percentage = total === 0 ? 100 : Math.round((effectivePresent / total) * 1000) / 10;
-  const band = total === 0
-    ? "ok"
+  const percentage = total === 0 ? null : Math.round((effectivePresent / total) * 1000) / 10;
+  const band = percentage === null
+    ? "none"
     : percentage < thresholds.minimumPercent
       ? "below"
       : percentage < thresholds.warningPercent

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { SafeMarkdown } from "@/components/safe-markdown";
 import type { AcademicSubject, Combination } from "@/lib/academic";
 import type { Grade } from "@/lib/catalog";
 import { grades, subjects } from "@/lib/catalog";
@@ -107,7 +108,7 @@ export function SchoolAssignments({ classrooms, assignments, quizzes, submission
       const quiz = quizzes.find(entry => entry.assignment_id === item.id);
       const classroom = classrooms.find(room => room.id === item.classroom_id);
       return <li key={item.id}>
-        <h3>{item.title}</h3><small>{classroom?.name} · {item.subject} · Due {item.due_date}</small><p>{item.instructions}</p>
+        <h3>{item.title}</h3><small>{classroom?.name} · {item.subject} · Due {item.due_date}</small><SafeMarkdown>{item.instructions}</SafeMarkdown>
         {results.map(entry => <p key={entry.student_id}><strong>{entry.student_id === profile.id ? "Your submission" : people.find(person => person.id === entry.student_id)?.display_name ?? "Student submission"}</strong> · {entry.submitted_at.slice(0, 10)} · {entry.correct === null ? "Completed" : entry.correct ? "Correct" : "Needs practice"}</p>)}
         {item.secretary_rubric && <Link href="/school/secretary">Open homework workspace</Link>}
         {profile.role === "student" && !results.length && !item.secretary_rubric && <form action={submitAssignment}>

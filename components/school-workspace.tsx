@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Bell, CalendarDays, ChevronLeft, ChevronRight, Clock3, Plus, Trash2 } from "lucide-react";
+import { SafeMarkdown } from "@/components/safe-markdown";
 import { grades, subjects, type Grade, type Role } from "@/lib/catalog";
 import { dateKey, newId, type Assignment, type Notice, type School, type Submission } from "@/lib/school";
 import type { AcademicSubject, Combination } from "@/lib/academic";
@@ -93,7 +94,7 @@ function AssignmentItem({ item, role, submission, submit, remove, compact }: {
   return <>
     <div className="list-heading"><div><h3>{item.title}</h3><small>Class {item.grade} · {item.subject} · Due {item.due}</small></div>
       <span className="status-chip">{submission ? "Submitted" : item.due < dateKey() ? "Overdue" : "Assigned"}</span></div>
-    {!compact && <p>{item.instructions}</p>}
+    {!compact && <SafeMarkdown>{item.instructions}</SafeMarkdown>}
     {submission?.correct !== undefined && <p role="status">Quiz result: {submission.correct ? "Correct" : "Needs practice"}</p>}
     {!compact && role === "student" && !submission && (item.quiz ? <form onSubmit={event => {
       event.preventDefault();

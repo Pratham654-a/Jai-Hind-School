@@ -22,6 +22,11 @@ import { encodeQrMatrix } from "../lib/qr";
 import { collectPages } from "../lib/paged-query";
 
 test("Batch 7 attendance summaries, date ranges, CSV sanitization, QR matrix, and privacy filters", () => {
+  const emptyAttendance = summarizeAttendance([]);
+  assert.equal(emptyAttendance.total, 0);
+  assert.equal(emptyAttendance.percentage, null);
+  assert.equal(emptyAttendance.band, "none");
+
   const summary = summarizeAttendance(
     [
       { status: "present" },
