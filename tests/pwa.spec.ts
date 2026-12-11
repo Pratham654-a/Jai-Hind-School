@@ -8,6 +8,7 @@ test("PWA assets are installable and offline navigation exposes only the generic
   expect(manifest).toMatchObject({
     name: "Jai Hind Learning",
     short_name: "Jai Hind",
+    description: "A sample learning space for Maharashtra State Board students in Classes 5–12.",
     start_url: "/",
     scope: "/",
     display: "standalone",
@@ -16,6 +17,11 @@ test("PWA assets are installable and offline navigation exposes only the generic
     const response = await request.get(icon.src);
     expect(response.ok()).toBe(true);
     expect(response.headers()["content-type"]).toContain("image/png");
+    const bytes = await response.body();
+    expect(bytes.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    const dimension = Number(icon.sizes.split("x")[0]);
+    expect(bytes.readUInt32BE(16)).toBe(dimension);
+    expect(bytes.readUInt32BE(20)).toBe(dimension);
   }
 
   const workerResponse = await request.get("/sw.js");

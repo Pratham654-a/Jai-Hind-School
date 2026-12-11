@@ -34,6 +34,7 @@ export function Landing() {
         <div className="hero-copy">
           <BoardBadge />
           <h1 id="hero-title">Learn at your<br className="hero-break" /> own <em>pace.</em></h1>
+          <p className="developer-credit">Built by <Link href="/about">Pratham Patil</Link></p>
           <p lang={locale}>{landingCopy[locale].intro}</p>
           <div className="hero-actions">
             <Link className="button primary" href="/dashboard/student">{landingCopy[locale].start} <ArrowRight size={18} /></Link>
@@ -68,6 +69,6 @@ export function Landing() {
       </section>
       <section className="community"><Users size={30} aria-hidden="true" /><div><h2>One school, four perspectives</h2><p>Explore the student, teacher, parent and administrator workspaces with fictional data.</p></div><Link href="/demo" className="button primary">Try a demo role <ArrowRight size={17} /></Link></section>
     </main>
-    <footer className="site-footer"><div className="page-width"><Brand /><p>Learning platform demo · Fictional profiles and sample lessons</p><Link className="text-link" href="/install" lang={locale}>{landingCopy[locale].install}</Link></div></footer>
+    <footer className="site-footer"><div className="page-width"><Brand /><p>Learning platform demo · Fictional profiles and sample lessons</p><p className="footer-credit">Built by <Link href="/about">Pratham Patil</Link></p><Link className="text-link" href="/about">About the developer</Link><Link className="text-link" href="/install" lang={locale}>{landingCopy[locale].install}</Link></div></footer>
   </div>;
 }

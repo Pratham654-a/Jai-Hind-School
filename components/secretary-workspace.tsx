@@ -8,7 +8,7 @@ import { SafeMarkdown } from "@/components/safe-markdown";
 import type { Role } from "@/lib/catalog";
 import type { CommunityGroup } from "@/lib/community";
 import type { Locale } from "@/lib/i18n";
-import { assignmentKinds, detectSecretaryKind, emptyDraft, localDraft, localParentSummary, secretaryKinds, secretaryLabels, secretaryLesson, secretarySafe, validateDraft, type Draft, type SecretaryKind } from "@/lib/secretary";
+import { assignmentKinds, detectSecretaryKind, emptyDraft, localDraft, localParentSummary, matchSecretaryLesson, secretaryKinds, secretaryLabels, secretaryLesson, secretarySafe, validateDraft, type Draft, type SecretaryKind } from "@/lib/secretary";
 import { demoSecretaryEvidence, indiaDate, type Calendar, type Context, type Destination, type Evidence, type History, type Homework, type Learner, type Workspace } from "@/lib/secretary-workspace";
 import { secretaryCopy } from "./secretary-copy";
 
@@ -121,9 +121,10 @@ export function SecretaryWorkspace({ role, workspace, contexts = [], learners = 
     const type = kind === "auto" ? detectSecretaryKind(instruction) : kind;
     if (!instruction.trim() || !secretarySafe(instruction)) throw new Error("Invalid instruction");
     if (type === "parent") { await evidence(); return; }
-    if (demo) revealDraft(localDraft(type, instruction, locale, lessonOptions.find(item => item.id === lessonId)), type, "local");
+    const selectedLesson = lessonOptions.find(item => item.id === lessonId) ?? matchSecretaryLesson(instruction, lessonOptions);
+    if (demo) revealDraft(localDraft(type, instruction, locale, selectedLesson, lessonOptions), type, "local");
     else {
-      const result = await requestAcademics({ operation: "generate", ...destination, kind, instruction, locale, lesson: lessonId });
+      const result = await requestAcademics({ operation: "generate", ...destination, kind, instruction, locale, lesson: selectedLesson?.id });
       revealDraft(result.draft, result.kind, result.mode);
     }
   }

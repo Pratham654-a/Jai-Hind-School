@@ -3,8 +3,9 @@ import { PwaRegistration } from "@/components/pwa-registration";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Jai Hind Learning | Learn at your own pace", template: "%s | Jai Hind Learning" },
-  description: "A learning space for Maharashtra State Board students in Classes 5–12.",
+  metadataBase: new URL("https://jai-hind-learning.vercel.app"),
+  title: { default: "Jai Hind Learning – Built by Pratham Patil", template: "%s | Jai Hind Learning" },
+  description: "Explore original sample lessons, worked examples and study tools for Maharashtra State Board learners in Classes 5–12. Built by Pratham Patil.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

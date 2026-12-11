@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { PGlite, type Transaction } from "@electric-sql/pglite";
-import { detectSecretaryKind, emptyDraft, localDraft, localParentSummary, secretaryLesson, validateDraft } from "../lib/secretary";
+import { detectSecretaryKind, emptyDraft, extractSecretaryDates, localDraft, localParentSummary, secretaryLesson, secretaryLessons, validateDraft } from "../lib/secretary";
 import { demoSecretaryEvidence, emptyWorkspace } from "../lib/secretary-workspace";
 
 test("secretary drafts are bounded, multilingual and degrade safely from a mock provider", async t => {
@@ -37,22 +37,30 @@ test("secretary drafts are bounded, multilingual and degrade safely from a mock 
 });
 
 test("offline secretary drafts are structured by action and parent summaries use only recorded evidence", async () => {
-  const homework = localDraft("homework", "Create homework on fractions.", "en");
-  assert.match(homework.title, /fractions/i);
-  assert.match(homework.body, /## Learning goal[\s\S]+## Tasks[\s\S]+## Submit/);
-  assert.doesNotMatch(homework.body, /Create homework on fractions/i);
+  const mathLessons = secretaryLessons(8, "General", "Mathematics")!;
+  const mathLesson = mathLessons[0];
+  const homework = localDraft("homework", "Create homework on linear equations.", "en", mathLesson, mathLessons);
+  assert.match(homework.title, /linear equations/i);
+  assert.match(homework.body, /## Learning goal[\s\S]+## Worked example[\s\S]+## Practice questions/);
+  assert.match(homework.body, /Solve 3x − 2 = 13/);
+  assert.match(homework.body, /Solve 4x \+ 1 = 17/);
+  assert.match(homework.body, /In 2x \+ 3 = 11/);
   assert.match(homework.rubric, /Reasoning/);
 
-  const quiz = localDraft("quiz", "Create a quiz about fractions.", "en");
-  assert.match(quiz.question, /fractions/i);
+  const quiz = localDraft("quiz", "Create a quiz about linear equations.", "en", mathLesson, mathLessons);
+  assert.match(quiz.question, /Solve 3x − 2 = 13/);
   assert.equal(new Set([quiz.first, quiz.second, quiz.third]).size, 3);
-  assert.equal(quiz.answer, "0");
+  assert.equal(quiz.answer, "1");
+  const incorrectMath = { ...mathLesson, question: { ...mathLesson.question, answer: 0 } };
+  assert.match(localDraft("quiz", "Create a quiz on linear equations.", "en", incorrectMath).body, /no verified sample/i);
 
   const announcement = localDraft("announcement", "Announce a science fair on 2030-02-14.", "en");
   assert.match(announcement.body, /## Update[\s\S]+## Next step[\s\S]+## Date[\s\S]+2030-02-14/);
-  assert.match(localDraft("revision", "Prepare revision on fractions.", "mr").body, /## अध्ययन उद्दिष्ट/);
-  assert.match(localDraft("lesson", "Make a lesson plan about fractions.", "hi").body, /## अध्ययन उद्देश्य/);
-  assert.match(localDraft("scheduled", "Schedule a worksheet on fractions 2030-02-14.", "en").body, /## Tasks/);
+  assert.match(localDraft("revision", "Prepare revision on linear equations.", "mr", mathLesson, mathLessons).body, /## अध्ययन उद्दिष्ट/);
+  assert.match(localDraft("lesson", "Make a lesson plan about linear equations.", "hi", mathLesson, mathLessons).body, /## अध्ययन उद्देश्य/);
+  assert.match(localDraft("scheduled", "Schedule a worksheet on linear equations 2030-02-14.", "en", mathLesson, mathLessons).body, /## Practice questions/);
+  assert.match(localDraft("homework", "Create homework on an unsupported topic.", "en").body, /no verified sample/i);
+  assert.doesNotMatch(localDraft("homework", "Create homework on an unsupported topic.", "en").body, /worked example/i);
   assert.match(localDraft("feedback", "Draft feedback for the answer.", "en").body, /## Learning goal/);
   assert.equal(await generateSecretaryDraft("parent", "Write a report for this learner", "en"), undefined);
 
@@ -86,6 +94,38 @@ test("offline secretary drafts are structured by action and parent summaries use
   assert.match(report.body, /1\/1 assignments completed/);
   assert.match(report.body, /2\/3 answers correct/);
   assert.match(report.body, /Average: 84%/);
+});
+
+test("secretary parses explicit deadlines and produces bounded multilingual curriculum practice", () => {
+  assert.deepEqual(extractSecretaryDates("Deadline 18 December 2026; event on December 21, 2026; invalid 31 February 2026"), [
+    "2026-12-18", "2026-12-21",
+  ]);
+  assert.deepEqual(extractSecretaryDates("अंतिम तारीख १८ डिसेंबर २०२६ आणि पुढील कार्यक्रम २०२६-१२-२१"), [
+    "2026-12-18", "2026-12-21",
+  ]);
+  assert.deepEqual(extractSecretaryDates("Due 18/12/2026, released 2026-12-10"), ["2026-12-18", "2026-12-10"]);
+
+  const lessons = secretaryLessons(8, "General", "Mathematics")!;
+  const draft = localDraft("homework", "Create homework on linear equations. Include 8 questions. Release 10 December 2026; deadline 18 December 2026.", "en", lessons[0], lessons);
+  assert.equal(draft.due, "2026-12-18");
+  assert.equal(draft.release, "");
+  assert.equal([...draft.body.matchAll(/^\d+\. /gm)].length, 5);
+  assert.match(draft.body, /up to five questions/i);
+  const scheduled = localDraft("scheduled", "Schedule practice on linear equations. Release 10 December 2026; deadline 18 December 2026.", "en", lessons[0], lessons);
+  assert.equal(scheduled.release, "2026-12-10");
+  assert.equal(scheduled.due, "2026-12-18");
+  assert.match(localDraft("homework", "रेषीय समीकरणांचा गृहपाठ. २ प्रश्न. अंतिम तारीख १८ डिसेंबर २०२६", "mr", lessons[0], lessons).body, /सराव प्रश्न/);
+
+  for (const [grade, stream, subject] of [
+    [5, "General", "Mathematics"], [6, "General", "Mathematics"], [7, "General", "Mathematics"],
+    [8, "General", "Mathematics"], [9, "General", "Mathematics"], [10, "General", "Mathematics"],
+    [12, "Science", "Mathematics"], [12, "Commerce", "Mathematics and Statistics"],
+  ] as const) {
+    const math = secretaryLessons(grade, stream, subject)!;
+    for (const sample of math) {
+      assert.equal(localDraft("quiz", "Create a quiz.", "en", sample, [sample]).question, sample.question.prompt, `${grade} ${subject}: ${sample.question.prompt}`);
+    }
+  }
 });
 
 const id = (n: number) => `66000000-0000-4000-8000-${String(n).padStart(12,"0")}`;

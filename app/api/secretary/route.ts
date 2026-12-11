@@ -1,7 +1,7 @@
 import { generateSecretaryDraft } from "@/lib/secretary-provider";
 import { communityError, communityId, communityResponse } from "@/lib/community-http";
 import { getSchoolIdentity } from "@/lib/school-auth";
-import { detectSecretaryKind, secretaryKinds, secretaryLesson, secretarySafe, validateDraft, type SecretaryKind } from "@/lib/secretary";
+import { detectSecretaryKind, matchSecretaryLesson, secretaryKinds, secretaryLessons, secretarySafe, validateDraft, type SecretaryKind } from "@/lib/secretary";
 
 async function boundedJson(request: Request): Promise<Record<string, unknown> | undefined> {
   if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "") || !request.body) return;
@@ -71,10 +71,10 @@ export async function POST(request: Request) {
       client.from("classrooms").select("grade").eq("id", room).single(),
       combination ? client.from("academic_combinations").select("stream").eq("id", combination).single() : { data: null },
     ]);
-    const lesson = classroom && typeof input.lesson === "string"
-      ? secretaryLesson(classroom.grade, offering?.stream ?? "General", subject, input.lesson) : undefined;
+    const availableLessons = classroom ? secretaryLessons(classroom.grade, offering?.stream ?? "General", subject) ?? [] : [];
+    const lesson = availableLessons.find(item => item.id === input.lesson) ?? matchSecretaryLesson(instruction, availableLessons);
     const locale = input.locale === "mr" || input.locale === "hi" ? input.locale : "en";
-    const result = await generateSecretaryDraft(kind, instruction, locale, lesson);
+    const result = await generateSecretaryDraft(kind, instruction, locale, lesson, process.env, availableLessons);
     return result ? communityResponse({ ...result, kind }) : invalid();
   }
   if (input.operation !== "propose" && input.operation !== "approve") return invalid();

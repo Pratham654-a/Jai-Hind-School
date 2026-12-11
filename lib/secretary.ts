@@ -44,19 +44,170 @@ export const secretaryLabels = {
 } as const;
 
 export function secretaryLesson(grade: number, stream: string, subject: string, lessonId: string) {
+  return secretaryLessons(grade, stream, subject)?.find(item => item.id === lessonId);
+}
+
+export function secretaryLessons(grade: number, stream: string, subject: string) {
   if (!grades.includes(grade as Grade) || !streams.some(item => item === stream)) return;
   const academicSubject = allAcademicSubjects.find(item => item === subject);
   const academicStream = streams.find(item => item === stream);
-  if (academicSubject && academicStream) return lessonsFor(grade as Grade, academicStream, academicSubject).find(item => item.id === lessonId);
+  if (academicSubject && academicStream) return lessonsFor(grade as Grade, academicStream, academicSubject);
 }
 
-export function localDraft(kind: SecretaryKind, text: string, locale: Locale, lesson?: AcademicLesson): Draft {
-  const dates = text.replace(/[०-९]/g, digit => String(digit.charCodeAt(0) - 0x0966)).match(/20\d{2}-\d{2}-\d{2}/g)?.filter(isoDay) ?? [];
+export function matchSecretaryLesson(text: string, lessons: AcademicLesson[]) {
+  const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const instruction = normalize(text);
+  return lessons.find(lesson => [lesson.topic, lesson.title, lesson.chapter]
+    .some(label => label.length > 3 && instruction.includes(normalize(label))));
+}
+
+const monthNumbers = new Map<string, number>([
+  ["january", 1], ["jan", 1], ["जनवरी", 1], ["जानेवारी", 1],
+  ["february", 2], ["feb", 2], ["फरवरी", 2], ["फ़रवरी", 2], ["फेब्रुवारी", 2],
+  ["march", 3], ["mar", 3], ["मार्च", 3],
+  ["april", 4], ["apr", 4], ["अप्रैल", 4], ["एप्रिल", 4],
+  ["may", 5], ["मई", 5], ["मे", 5],
+  ["june", 6], ["jun", 6], ["जून", 6],
+  ["july", 7], ["jul", 7], ["जुलाई", 7], ["जुलै", 7],
+  ["august", 8], ["aug", 8], ["अगस्त", 8], ["ऑगस्ट", 8],
+  ["september", 9], ["sep", 9], ["सितंबर", 9], ["सप्टेंबर", 9],
+  ["october", 10], ["oct", 10], ["अक्टूबर", 10], ["ऑक्टोबर", 10],
+  ["november", 11], ["nov", 11], ["नवंबर", 11], ["नोव्हेंबर", 11],
+  ["december", 12], ["dec", 12], ["दिसंबर", 12], ["दिसम्बर", 12], ["डिसेंबर", 12],
+]);
+const monthPattern = [...monthNumbers.keys()].sort((a, b) => b.length - a.length).join("|");
+const normalizeDateDigits = (text: string) => text.replace(/[०-९]/g, digit => String(digit.charCodeAt(0) - 0x0966));
+
+function parsedDate(year: number, month: number, day: number) {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const value = date.toISOString().slice(0, 10);
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day && isoDay(value)
+    ? value : undefined;
+}
+
+function secretaryDateMatches(text: string) {
+  const normalized = normalizeDateDigits(text);
+  const matches: { index: number; value: string }[] = [];
+  const add = (index: number, year: number, month: number, day: number) => {
+    const value = parsedDate(year, month, day);
+    if (value) matches.push({ index, value });
+  };
+  for (const match of normalized.matchAll(/(?<![\d])((?:20)\d{2})-(\d{1,2})-(\d{1,2})(?![\d])/g)) {
+    add(match.index, Number(match[1]), Number(match[2]), Number(match[3]));
+  }
+  for (const match of normalized.matchAll(/(?<![\d])(\d{1,2})[./-](\d{1,2})[./-]((?:20)\d{2})(?![\d])/g)) {
+    add(match.index, Number(match[3]), Number(match[2]), Number(match[1]));
+  }
+  const monthFirst = new RegExp(`(?<![\\p{L}\\d])(${monthPattern})\\s+(\\d{1,2}),?\\s+(20\\d{2})(?![\\p{L}\\d])`, "giu");
+  for (const match of normalized.matchAll(monthFirst)) {
+    add(match.index, Number(match[3]), monthNumbers.get(match[1].toLocaleLowerCase())!, Number(match[2]));
+  }
+  const dayFirst = new RegExp(`(?<![\\p{L}\\d])(\\d{1,2})\\s+(${monthPattern})[,.]?\\s+(20\\d{2})(?![\\p{L}\\d])`, "giu");
+  for (const match of normalized.matchAll(dayFirst)) {
+    add(match.index, Number(match[3]), monthNumbers.get(match[2].toLocaleLowerCase())!, Number(match[1]));
+  }
+  return matches.sort((a, b) => a.index - b.index).filter((item, index, all) =>
+    all.findIndex(candidate => candidate.index === item.index && candidate.value === item.value) === index);
+}
+
+export function extractSecretaryDates(text: string) {
+  return [...new Set(secretaryDateMatches(text).map(item => item.value))];
+}
+
+const numberWords: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, एक: 1, दो: 2, तीन: 3, चार: 4, पांच: 5, पाँच: 5,
+  दोन: 2, पाच: 5,
+};
+
+function requestedQuestionCount(text: string) {
+  const normalized = normalizeDateDigits(text).toLocaleLowerCase();
+  const match = normalized.match(/(\d{1,2}|one|two|three|four|five|एक|दो|तीन|चार|पांच|पाँच|दोन|पाच)\s*(?:practice\s+)?(?:questions?|प्रश्न|सवाल)/iu);
+  const requested = match ? numberWords[match[1]] ?? Number(match[1]) : 3;
+  return { requested, count: Math.max(1, Math.min(requested, 5)) };
+}
+
+function mathAnswerIsValid(lesson: AcademicLesson) {
+  const { prompt, options, answer } = lesson.question;
+  const correct = options[answer]?.normalize("NFKC").replace(/[−–]/g, "-").replace(/\s/g, "").toLocaleLowerCase();
+  if (!correct) return false;
+  const normalizedPrompt = prompt.replace(/[−–]/g, "-");
+  const arithmetic = normalizedPrompt.match(/what is\s*(-?\d+(?:\.\d+)?)\s*([+-])\s*(-?\d+(?:\.\d+)?)/i);
+  if (arithmetic) {
+    const first = Number(arithmetic[1]), second = Number(arithmetic[3]);
+    return correct === String(arithmetic[2] === "+" ? first + second : first - second);
+  }
+  const equation = normalizedPrompt.match(/solve\s+(-?\d+)x\s*([+-]\s*\d+)?\s*=\s*(-?\d+)/i);
+  if (equation) {
+    const a = Number(equation[1]), b = Number(equation[2]?.replace(/\s/g, "") ?? 0), c = Number(equation[3]);
+    return Number.isInteger((c - b) / a) && correct === String((c - b) / a);
+  }
+  const temperature = normalizedPrompt.match(/temperature is\s*(-?\d+)\s*°?c and rises by\s*(\d+)/i);
+  if (temperature) return correct.replace(/°c$/, "") === String(Number(temperature[1]) + Number(temperature[2]));
+  const ratio = prompt.match(/ratio(?: is)? equivalent to\s*(\d+)\s*:\s*(\d+)/i);
+  if (ratio) {
+    const pair = options[answer].replace(/\s/g, "").split(":").map(Number);
+    return pair.length === 2 && pair[0] * Number(ratio[2]) === Number(ratio[1]) * pair[1];
+  }
+  const fraction = prompt.match(/(?:fraction means\s*(\w+)\s+out of\s*(\w+)|divided into\s*(\w+)\s+equal slices?.*?(\w+)\s+slices)/i);
+  if (fraction) {
+    const words: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+    const topWord = fraction[1] ?? fraction[4];
+    const bottomWord = fraction[2] ?? fraction[3];
+    const top = Number(topWord) || words[topWord.toLowerCase()];
+    const bottom = Number(bottomWord) || words[bottomWord.toLowerCase()];
+    const option = correct.match(/^(\d+)\/(\d+)$/);
+    return Boolean(option && top && bottom && Number(option[1]) * bottom === Number(option[2]) * top);
+  }
+  const sequence = prompt.match(/(?:common difference in|next term in)\s*([\d,\s−-]+)/i);
+  if (sequence) {
+    const values = sequence[1].split(",").map(value => Number(value.replace(/[−–]/g, "-").trim()));
+    if (values.length < 2) return false;
+    const difference = values[1] - values[0];
+    if (values.slice(2).some((value, index) => value - values[index + 1] !== difference)) return false;
+    const expected = /next term in/i.test(prompt) ? values.at(-1)! + difference : difference;
+    return correct === String(expected);
+  }
+  const derivative = prompt.match(/derivative of x([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/i);
+  if (derivative) {
+    const powers: Record<string, number> = { "⁰": 0, "¹": 1, "²": 2, "³": 3, "⁴": 4, "⁵": 5, "⁶": 6, "⁷": 7, "⁸": 8, "⁹": 9 };
+    const exponent = powers[derivative[1]];
+    const result = `${exponent}x${Object.keys(powers).find(power => powers[power] === exponent - 1) ?? ""}`.replace(/^1x/, "x").replace(/^0x.*$/, "0");
+    return correct === result.normalize("NFKC").toLocaleLowerCase();
+  }
+  if (/point lies on the x-axis/i.test(prompt)) return /\(\s*-?\d+\s*,\s*0\s*\)/.test(options[answer]);
+  if (/point lies on the y-axis/i.test(prompt)) return /\(\s*0\s*,\s*-?\d+\s*\)/.test(options[answer]);
+  const weightedMean = prompt.match(/mean price of one\s*₹?(\d+)\s*items?.*?three\s*₹?(\d+)\s*items?/i);
+  if (weightedMean) return correct.replace(/^₹/, "") === String((Number(weightedMean[1]) + 3 * Number(weightedMean[2])) / 4);
+  if (/common difference|next term|ratio(?: is)? equivalent|temperature is|divided into|fraction means|derivative of|solve\s|what is\s/i.test(prompt)) return false;
+  return !/\d/.test(prompt);
+}
+
+function supportedPracticeLesson(lesson: AcademicLesson) {
+  return lesson.question.prompt.trim().length > 0 && lesson.question.options.length === 3 &&
+    Number.isInteger(lesson.question.answer) && lesson.question.answer >= 0 && lesson.question.answer < 3 &&
+    lesson.question.options.every(option => option.trim().length > 0) &&
+    (!["Mathematics", "Mathematics and Statistics"].includes(lesson.subject) || mathAnswerIsValid(lesson));
+}
+
+export function localDraft(kind: SecretaryKind, text: string, locale: Locale, lesson?: AcademicLesson, relatedLessons: AcademicLesson[] = lesson ? [lesson] : []): Draft {
+  const dateMatches = secretaryDateMatches(text);
+  const dates = [...new Set(dateMatches.map(item => item.value))];
+  const dateCue = /deadline|due(?:\s+date)?|submit\s+by|hand\s+in\s+by|अंतिम\s+(?:तारीख|दिनांक|तिथि)|जमा\s+करने\s+की\s+तारीख|मुदत/giu;
+  const normalizedText = normalizeDateDigits(text);
+  const dueCue = [...normalizedText.matchAll(dateCue)].map(match => match.index);
+  const dueMatch = dueCue.flatMap(index => dateMatches.filter(item => item.index >= index && item.index - index < 100))
+    .sort((a, b) => a.index - b.index)[0];
+  const deadline = dueMatch?.value ?? dates.at(-1) ?? "";
+  const lessonSet = [lesson, ...relatedLessons].filter((item): item is AcademicLesson => Boolean(item))
+    .filter((item, index, all) => all.findIndex(candidate => candidate.id === item.id) === index);
+  const selectedLesson = lesson && supportedPracticeLesson(lesson) ? lesson : undefined;
+  const availableQuestions = lessonSet.filter(supportedPracticeLesson);
+  const questionRequest = requestedQuestionCount(text);
   const label = secretaryLabels[locale][kind];
   const topic = text.trim().replace(/\s+/g, " ")
     .replace(/^(?:please\s+)?(?:create|draft|prepare|make|write|generate|announce|schedule|remind)\s+(?:(?:a|an|the)\s+)?(?:(?:homework|worksheet|quiz|announcement|lesson plan|revision(?: activity)?|reminder|parent summary|feedback)\s+)?(?:about|on|for|regarding|to cover)\s+/i, "")
     .replace(/^(?:गृहपाठ|गृहकार्य|प्रश्नमंजुषा|प्रश्नोत्तरी|सूचना|घोषणा|उजळणी|पुनरावृत्ति|पाठ योजना|पाठ नियोजन)\s*(?:तयार करा|बनाएं|बनाइए|लिहा|लिखें)?\s*/u, "")
-    .split(/[.!?;\n]/, 1)[0].trim().slice(0, 100) || lesson?.topic || "the selected class topic";
+    .split(/[.!?;\n]/, 1)[0].trim().slice(0, 100) || lesson?.topic || "the requested topic";
   const heading = {
     en: { goal: "Learning goal", steps: "Tasks", submit: "Submit", check: "Check your work", explain: "Teaching sequence", model: "Worked example", practice: "Guided practice", assess: "Check for understanding", update: "Update", action: "Next step", date: "Date", key: "Key ideas", activity: "Activity", question: "Knowledge check", plan: "Lesson plan", rubric: "Assessment focus", criteria: "Reasoning, accuracy, and clear working" },
     mr: { goal: "अध्ययन उद्दिष्ट", steps: "कृती", submit: "सादरीकरण", check: "स्वतः तपासा", explain: "अध्यापन क्रम", model: "सोडवलेले उदाहरण", practice: "मार्गदर्शित सराव", assess: "समज तपासा", update: "सूचना", action: "पुढील कृती", date: "दिनांक", key: "महत्त्वाच्या कल्पना", activity: "कृती", question: "समज तपासणी", plan: "पाठ योजना", rubric: "मूल्यमापनाचा भर", criteria: "तर्क, अचूकता आणि स्पष्ट मांडणी" },
@@ -75,7 +226,15 @@ export function localDraft(kind: SecretaryKind, text: string, locale: Locale, le
       update: `A class update about ${topic}.`, action: "Please review the relevant class materials and follow the teacher's instructions.",
       reminder: `Remember to prepare for ${topic}.`, plan: "Review your class materials and plan time to complete the required work.",
       quizGoal: `Answer one question about ${topic}.`, quizReview: "Choose the best answer and review your reasoning.",
-      criteria: "Reasoning, accuracy, and clear working.",
+      criteria: "Reasoning, accuracy, and clear working.", worked: "Worked example", practice: "Practice questions",
+      unsupported: "The built-in curriculum has no verified sample for this topic. Choose a listed curriculum sample before generating topic-specific questions or examples.",
+      limited: "The built-in generator supports up to five questions per draft.", unavailable: "Only the available curriculum questions are included; no unsupported questions were invented.",
+      derivedQuestions: (sample: AcademicLesson) => [
+        `Explain how the worked example illustrates ${sample.concept}.`,
+        `Check the conclusion in this sample question: ${sample.question.prompt}`,
+        `Write and solve one new example of ${sample.topic}.`,
+        `Describe one step in this worked example: ${sample.example}`,
+      ],
     },
     mr: {
       homeworkGoal: `${topic} चा सराव करा आणि तुमचा तर्क स्पष्ट करा.`, reviewNotes: "संबंधित वर्गाच्या नोंदी वाचा.",
@@ -89,7 +248,15 @@ export function localDraft(kind: SecretaryKind, text: string, locale: Locale, le
       update: `${topic} बद्दल वर्गासाठी सूचना.`, action: "संबंधित वर्गाच्या साहित्याचा आढावा घ्या आणि शिक्षकांच्या सूचनांचे पालन करा.",
       reminder: `${topic} साठी तयारी करा.`, plan: "वर्गाच्या साहित्याचा आढावा घ्या आणि आवश्यक कामासाठी वेळ ठरवा.",
       quizGoal: `${topic} वरील एका प्रश्नाचे उत्तर द्या.`, quizReview: "योग्य उत्तर निवडा आणि तुमच्या तर्काचा आढावा घ्या.",
-      criteria: "तर्क, अचूकता आणि स्पष्ट मांडणी.",
+      criteria: "तर्क, अचूकता आणि स्पष्ट मांडणी.", worked: "सोडवलेले उदाहरण", practice: "सराव प्रश्न",
+      unsupported: "या विषयासाठी अंगभूत अभ्यासक्रमात पडताळलेला नमुना नाही. विषयविशिष्ट प्रश्न किंवा उदाहरणे तयार करण्यापूर्वी उपलब्ध नमुना निवडा.",
+      limited: "या मसुद्यात अंगभूत साधन जास्तीत जास्त पाच प्रश्न तयार करते.", unavailable: "उपलब्ध अभ्यासक्रमातील प्रश्नच दिले आहेत; अपडताळलेले प्रश्न बनवलेले नाहीत.",
+      derivedQuestions: (sample: AcademicLesson) => [
+        `सोडवलेल्या उदाहरणात ${sample.concept} ही कल्पना कशी वापरली आहे ते समजवा.`,
+        `या नमुना प्रश्नाच्या निष्कर्षाची तपासणी करा: ${sample.question.prompt}`,
+        `${sample.topic} चे एक नवीन उदाहरण तयार करून सोडवा.`,
+        `या सोडवलेल्या उदाहरणातील एक पायरी स्पष्ट करा: ${sample.example}`,
+      ],
     },
     hi: {
       homeworkGoal: `${topic} का अभ्यास करें और अपना तर्क दिखाएँ।`, reviewNotes: "संबंधित कक्षा के नोट्स देखें।",
@@ -103,31 +270,53 @@ export function localDraft(kind: SecretaryKind, text: string, locale: Locale, le
       update: `${topic} के बारे में कक्षा की सूचना।`, action: "संबंधित कक्षा सामग्री देखें और शिक्षक के निर्देशों का पालन करें।",
       reminder: `${topic} की तैयारी करें।`, plan: "कक्षा सामग्री देखें और आवश्यक कार्य के लिए समय तय करें।",
       quizGoal: `${topic} पर एक प्रश्न का उत्तर दें।`, quizReview: "सर्वोत्तम उत्तर चुनें और अपने तर्क की समीक्षा करें।",
-      criteria: "तर्क, सटीकता और स्पष्ट कार्य।",
+      criteria: "तर्क, सटीकता और स्पष्ट कार्य।", worked: "हल किया उदाहरण", practice: "अभ्यास प्रश्न",
+      unsupported: "इस विषय के लिए अंतर्निहित पाठ्यक्रम में कोई सत्यापित नमूना नहीं है। विषय-विशिष्ट प्रश्न या उदाहरण बनाने से पहले उपलब्ध पाठ्यक्रम नमूना चुनें।",
+      limited: "अंतर्निहित जनरेटर एक मसौदे में अधिकतम पाँच प्रश्न देता है।", unavailable: "केवल उपलब्ध पाठ्यक्रम प्रश्न शामिल हैं; असत्यापित प्रश्न नहीं बनाए गए।",
+      derivedQuestions: (sample: AcademicLesson) => [
+        `हल किया उदाहरण ${sample.concept} को कैसे दर्शाता है, समझाएँ।`,
+        `इस नमूना प्रश्न के निष्कर्ष की जाँच करें: ${sample.question.prompt}`,
+        `${sample.topic} का एक नया उदाहरण लिखें और हल करें।`,
+        `इस हल किए उदाहरण का एक चरण समझाएँ: ${sample.example}`,
+      ],
     },
   }[locale];
-  const homeworkBody = [
-    `## ${heading.goal}\n${phrase.homeworkGoal}`,
-    `## ${heading.steps}\n1. ${phrase.reviewNotes}\n2. ${phrase.example}\n3. ${phrase.assignedPractice}`,
-    `## ${heading.submit}\n${phrase.ownWords}`,
-  ].join("\n\n");
+  const practiceBody = (goal: string) => {
+    if (!selectedLesson || !availableQuestions.length) return `## ${heading.goal}\n${goal}\n\n${phrase.unsupported}`;
+    let questions = availableQuestions.slice(0, questionRequest.count).map(item => ({ title: item.title, prompt: item.question.prompt }));
+    for (const prompt of phrase.derivedQuestions(selectedLesson)) {
+      if (questions.length >= questionRequest.count) break;
+      questions.push({ title: selectedLesson.title, prompt });
+    }
+    const questionText = (items: { title: string; prompt: string }[]) => [
+      `## ${phrase.worked} · ${selectedLesson.title}\n${selectedLesson.example}`,
+      `## ${phrase.practice}\n${items.map((item, index) => `${index + 1}. ${item.title}: ${item.prompt}`).join("\n")}`,
+      questionRequest.requested > 5 ? phrase.limited : "",
+      items.length < questionRequest.count ? phrase.unavailable : "",
+    ].filter(Boolean).join("\n\n");
+    let body = `## ${heading.goal}\n${goal}\n\n${questionText(questions)}`;
+    while (body.length > 1000 && questions.length > 1) {
+      questions = questions.slice(0, -1);
+      body = `## ${heading.goal}\n${goal}\n\n${questionText(questions)}\n\n${phrase.unavailable}`;
+    }
+    return body.slice(0, 1000);
+  };
+  const homeworkBody = practiceBody(phrase.homeworkGoal);
   const revisionBody = [
     `## ${heading.goal}\n${phrase.revisionGoal}`,
-    `## ${heading.key}\n${lesson?.revision ?? phrase.revisionNotes}`,
-    `## ${heading.activity}\n${phrase.revisionActivity}`,
-    lesson ? `## ${heading.question}\n${lesson.question.prompt}` : "",
+    selectedLesson ? `## ${heading.key}\n${selectedLesson.revision}` : phrase.unsupported,
+    selectedLesson ? `## ${heading.activity}\n${phrase.revisionActivity}` : "",
+    selectedLesson ? practiceBody(phrase.revisionGoal).replace(/^## [^\n]+\n[^\n]+(?:\n\n)?/, "") : "",
   ].filter(Boolean).join("\n\n");
-  const lessonBody = lesson ? [
-    `## ${heading.goal}\nExplain ${lesson.topic} using the idea of ${lesson.concept}.`,
+  const lessonBody = selectedLesson ? [
+    `## ${heading.goal}\nExplain ${selectedLesson.topic} using the idea of ${selectedLesson.concept}.`,
     `## ${heading.explain}\nIntroduce the key concept, model the example, and invite questions.`,
-    `## ${heading.model}\n${lesson.example}`,
-    `## ${heading.practice}\n${lesson.activity?.prompt ?? lesson.question.prompt}`,
-    `## ${heading.assess}\n${lesson.question.prompt}`,
+    `## ${heading.model}\n${selectedLesson.example}`,
+    `## ${heading.practice}\n${selectedLesson.activity?.prompt ?? selectedLesson.question.prompt}`,
+    `## ${heading.assess}\n${selectedLesson.question.prompt}`,
   ].join("\n\n") : [
     `## ${heading.goal}\n${phrase.teachIntro}`,
-    `## ${heading.explain}\n${phrase.teachSequence}`,
-    `## ${heading.practice}\n${phrase.guidedPractice}`,
-    `## ${heading.assess}\n${phrase.understanding}`,
+    phrase.unsupported,
   ].join("\n\n");
   const announcementBody = [
     `## ${heading.update}\n${phrase.update}`,
@@ -143,30 +332,26 @@ export function localDraft(kind: SecretaryKind, text: string, locale: Locale, le
     `## ${heading.goal}\n${locale === "en" ? "Review the learner's submitted work against the approved rubric." : locale === "mr" ? "विद्यार्थ्याचे उत्तर मंजूर निकषांनुसार तपासा." : "विद्यार्थी के उत्तर को स्वीकृत मानदंड के अनुसार जाँचें।"}`,
     `## ${heading.steps}\n${locale === "en" ? "Name one specific strength, then give one actionable next step supported by the work." : locale === "mr" ? "उत्तरातील एक ठोस जमेची बाजू सांगा आणि पुराव्यावर आधारित पुढील कृती सुचवा." : "उत्तर की एक स्पष्ट मजबूती बताएँ और उसके आधार पर अगला कदम सुझाएँ।"}`,
   ].join("\n\n");
-  const quiz = kind === "quiz" ? lesson ? {
-    question: lesson.question.prompt.slice(0, 200), first: lesson.question.options[0].slice(0, 120),
-    second: lesson.question.options[1].slice(0, 120), third: lesson.question.options[2].slice(0, 120), answer: String(lesson.question.answer),
-  } : {
-    question: `Which response best shows understanding of ${topic}?`,
-    first: `Explain ${topic} and give a relevant example.`,
-    second: `Repeat the topic name without explaining it.`,
-    third: "Give an unrelated answer.",
-    answer: "0",
+  const quiz = kind === "quiz" && selectedLesson ? {
+    question: selectedLesson.question.prompt.slice(0, 200), first: selectedLesson.question.options[0].slice(0, 120),
+    second: selectedLesson.question.options[1].slice(0, 120), third: selectedLesson.question.options[2].slice(0, 120), answer: String(selectedLesson.question.answer),
   } : {};
   const body = kind === "lesson" ? lessonBody
     : kind === "revision" ? revisionBody
-      : kind === "homework" || kind === "scheduled" ? homeworkBody
+    : kind === "homework" || kind === "scheduled" ? homeworkBody
         : kind === "announcement" ? announcementBody
           : kind === "reminder" ? reminderBody
             : kind === "feedback" ? feedbackBody
-            : kind === "quiz" ? `## ${heading.goal}\n${phrase.quizGoal}\n\n## ${heading.check}\n${phrase.quizReview}` : "";
+            : kind === "quiz" ? selectedLesson
+              ? `## ${heading.goal}\n${phrase.quizGoal}\n\n## ${heading.check}\n${phrase.quizReview}`
+              : `## ${heading.goal}\n${phrase.quizGoal}\n\n${phrase.unsupported}` : "";
   const title = kind === "lesson" && lesson ? `${label} · ${lesson.title}` : `${label}: ${topic}`;
   const draft: Draft = {
     ...emptyDraft,
     title: title.slice(0, 80),
     body: body.slice(0, 1000),
     rubric: ["homework", "scheduled", "revision"].includes(kind) ? phrase.criteria : "",
-    due: dates.at(-1) ?? "",
+    due: deadline,
     release: kind === "scheduled" && dates.length > 1 ? dates[0] : "",
     ...quiz,
   };

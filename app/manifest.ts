@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Jai Hind Learning",
     short_name: "Jai Hind",
-    description: "A private learning space for Jai Hind School.",
+    description: "A sample learning space for Maharashtra State Board students in Classes 5–12.",
     start_url: "/",
     scope: "/",
     display: "standalone",

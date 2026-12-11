@@ -4,22 +4,26 @@ import { indiaDate } from "../lib/secretary-workspace";
 
 test("secretary requires review and approval before a written homework and feedback round trip", async ({ page }) => {
   await page.goto("/demo/secretary");
-  await page.getByLabel("Teacher instructions", { exact: true }).fill("Create homework on fractions.");
+  await page.getByLabel("Curriculum sample").selectOption({ index: 1 });
+  await page.getByLabel("Teacher instructions", { exact: true }).fill("Create homework on linear equations. Include two questions. Deadline 18 December 2026.");
   await page.getByRole("button", { name: "Generate draft" }).click();
-  await page.getByLabel("Draft title").fill("Fraction reasoning");
+  await expect(page.getByLabel("Deadline or event date")).toHaveValue("2026-12-18");
+  await expect(page.getByLabel("Draft content")).toHaveValue(/Solve 3x − 2 = 13/);
+  await expect(page.getByLabel("Draft content")).toHaveValue(/Worked example/);
+  await page.getByLabel("Draft title").fill("Linear equations practice");
   await page.getByLabel("Deadline or event date").fill(indiaDate());
   await expect(page.getByText("Review a deadline conflict on this date")).toBeVisible();
   await page.getByRole("button", { name: /Use suggested date/ }).click();
   const suggestedDate = await page.getByLabel("Deadline or event date").inputValue();
   await page.getByRole("button", { name: "Save for review" }).click();
   await page.getByLabel("Fictional role").selectOption("student");
-  await expect(page.getByRole("heading", { name: "Fraction reasoning" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Linear equations practice" })).toHaveCount(0);
   await page.getByLabel("Fictional role").selectOption("teacher");
   await page.getByRole("button", { name: "Approve action" }).click();
   await page.getByLabel("Fictional role").selectOption("student");
   await page.getByLabel("Your homework response").fill("I compared the fractions by using the same denominator.");
   await page.getByRole("button", { name: "Submit written homework" }).click();
-  const assignment = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Fraction reasoning" }) });
+  const assignment = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Linear equations practice" }) });
   await expect(assignment).toContainText(suggestedDate);
   await expect(assignment.getByRole("heading", { name: "Learning goal" })).toBeVisible();
   await expect(assignment).not.toContainText("## Learning goal");
@@ -35,6 +39,37 @@ test("secretary requires review and approval before a written homework and feedb
   const feedback = page.getByText("Good reasoning. Show the final comparison. · 85/100");
   if (!await feedback.isVisible()) await page.getByText("Mira Demo · " + indiaDate()).click();
   await expect(feedback).toBeVisible();
+});
+
+test("public branding and SEO expose only public routes to crawlers", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle("Jai Hind Learning – Built by Pratham Patil");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://jai-hind-learning.vercel.app");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Jai Hind Learning – Built by Pratham Patil");
+  await expect(page.getByText("Built by Pratham Patil", { exact: false }).first()).toBeVisible();
+  const structuredData = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+  expect(structuredData.creator).toEqual({ "@type": "Person", name: "Pratham Patil" });
+
+  await page.goto("/about");
+  await expect(page.getByRole("heading", { name: "About the developer" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "A student-led educational initiative" })).toBeVisible();
+  await expect(page.locator(".about-card p").filter({ hasText: /Jai Hind Learning is a student-led educational initiative/i })).toBeVisible();
+  await expect(page.getByText(/not presented as endorsed or approved/i)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+
+  const robots = await (await request.get("/robots.txt")).text();
+  expect(robots).toContain("Disallow: /school");
+  expect(robots).toContain("Disallow: /api/");
+  expect(robots).toContain("Disallow: /sign-in");
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain("https://jai-hind-learning.vercel.app/about");
+  expect(sitemap).not.toMatch(/\/(?:school|api)\b/);
+  const api = await request.get("/api/secretary");
+  expect(api.headers()["x-robots-tag"]).toContain("noindex");
+  const school = await request.get("/school", { maxRedirects: 0 });
+  expect(school.headers()["x-robots-tag"]).toContain("noindex");
+  await page.goto("/sign-in");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 });
 
 test("secretary supports text fallback, translations, curriculum lesson plans and rejection", async ({ page }) => {

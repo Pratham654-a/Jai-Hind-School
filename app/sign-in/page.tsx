@@ -1,7 +1,13 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { Brand } from "@/components/ui";
 import { signIn } from "./actions";
 import { supabaseConfig } from "@/lib/supabase";
+
+export const metadata: Metadata = {
+  title: "School sign-in",
+  robots: { index: false, follow: false, noarchive: true },
+};
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const { status } = await searchParams;

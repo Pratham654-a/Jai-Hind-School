@@ -3,11 +3,11 @@ import type { Locale } from "./i18n";
 import { localDraft, secretarySafe, validateDraft, type SecretaryKind } from "./secretary";
 import { configuredProvider, type TutorEnvironment } from "./tutor-provider";
 
-export async function generateSecretaryDraft(kind: SecretaryKind, text: string, locale: Locale, lesson?: AcademicLesson, environment: TutorEnvironment = process.env) {
+export async function generateSecretaryDraft(kind: SecretaryKind, text: string, locale: Locale, lesson?: AcademicLesson, environment: TutorEnvironment = process.env, relatedLessons: AcademicLesson[] = lesson ? [lesson] : []) {
   if (kind === "parent" || !text.trim() || text.length > 1300 || !secretarySafe(text)) return;
-  const draft = localDraft(kind, text.trim(), locale, lesson);
+  const draft = localDraft(kind, text.trim(), locale, lesson, relatedLessons);
   // Only trusted, representative curriculum and fixed controls leave the server. Free text stays local.
-  const model = environment.SECRETARY_CONNECTED === "true" && lesson && ["homework", "quiz", "revision", "lesson"].includes(kind) ? configuredProvider(environment) : undefined;
+  const model = environment.SECRETARY_CONNECTED === "true" && lesson && kind === "lesson" ? configuredProvider(environment) : undefined;
   if (model && lesson) {
     try {
       const raw = await model.complete({
