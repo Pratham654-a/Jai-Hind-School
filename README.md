@@ -1,5 +1,7 @@
 # Jai-Hind-School
 
+See the [Batch 9.2 Messenger development guide](docs/messenger.md) for API contracts, local tests, Realtime setup and safeguarding requirements.
+
 Original repository by Pratham Patil.
 
 ## Jai Hind Learning
