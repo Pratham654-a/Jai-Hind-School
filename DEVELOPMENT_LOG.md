@@ -130,3 +130,11 @@ The pre-push audit found no Gitleaks matches in tracked files or reachable histo
 - Verification passed: `npm.cmd test` (35/35 unit and PGlite checks), `npm.cmd run test:e2e -- --workers=1` (56/56 desktop/mobile tests, including axe), `npm.cmd run lint`, `npx.cmd tsc --noEmit --incremental false`, and `npm.cmd run build`. Existing browser tests cover signed-out school-route protection, community contact/privacy rules, and the service worker's offline-only cache; database authorization tests use synthetic claims.
 - Hosted Supabase/Auth, live school-account sessions, device installation, and external services were not tested. No database or production deployment was changed.
 - No hosted Supabase project, real learner data, paid service, deployment, or unrequested configuration files were accessed or changed.
+
+## Batch 9.3 · School Messenger integration · 12 December 2026
+
+- Combined verified UI commit f135c0e and Messenger commit 9e02afc on a separate integration branch from baseline f12d936.
+- Added mobile and desktop chat, multilingual controls, school and family access, notifications, staff files, report handling and fictional Marathi captures. The server keeps the school session in HttpOnly cookies and streams refresh signals. The browser also polls for authorized snapshots.
+- Added contact privacy and message interaction tests, signed-out and cross-site checks, and database assertions for school and division isolation, deleted downloads, family restrictions and notification settings.
+- Passed 37 unit and PGlite tests, 60 desktop/mobile Playwright tests with Axe, ESLint, TypeScript and the production build. Fixed accessible names for count buttons. An initial dark dashboard contrast failure did not reproduce in isolation or in the full rerun.
+- No hosted access or deployment. Authenticated end-to-end sessions, actual Realtime transport, load, malware scanning and push delivery remain unverified or unavailable. See [Messenger documentation](docs/messenger.md) for rollout requirements.

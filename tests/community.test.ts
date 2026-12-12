@@ -35,6 +35,7 @@ test("community database enforces verified rosters, anonymous projection, modera
   for (const migration of ["202612100001_learning","202612100002_school_backend","202612100003_stream_curriculum","202612100004_school_community","202612100005_batch7_attendance_admin","202612100006_advanced_classroom_secretary"]) {
     await db.exec(await readFile(`supabase/migrations/${migration}.sql`,"utf8"));
   }
+  await db.exec(await readFile("supabase/migrations/202612100007_messenger.sql","utf8"));
   for (let i=1; i<=8; i++) await db.query("insert into auth.users values($1,$2)",[id(i),`fixture${i}@example.test`]);
   await db.query("insert into public.schools values($1,'Fixture school'),($2,'Other school')",[id(10),id(11)]);
   await db.query(`insert into public.school_profiles values
@@ -73,6 +74,71 @@ test("community database enforces verified rosters, anonymous projection, modera
   const shared=(await mutate(1,"create",{kind:"stream",grade:12,stream:"Science",year:"2026–27",name:"Science Class 12"})).id;
   const biology=(await mutate(1,"create",{kind:"subject",grade:12,stream:"Science",subject:"Biology",year:"2026–27",name:"Biology"})).id;
   const school=(await mutate(1,"create",{kind:"school",name:"School announcements"})).id;
+  await t.test("messenger enforces room, attachment, signal and family access",async()=>{
+    const call=(person:number,op:string,args:object={})=>as(person,tx=>tx.query<{v:unknown}>(
+      "select public.messenger($1,$2::jsonb) v",[op,JSON.stringify(args)])).then(q=>q.rows[0].v);
+    const room=divisionA;
+    const send={room,body:"Study guide",nonce:id(90),format:"pdf",data:Buffer.from("%PDF-1.7\n%%EOF").toString("base64")};
+    await denied(call(3,"send",send));
+    await assert.rejects(call(2,"send",{...send,data:"TVo="}),{code:"22023"});
+    const root=await call(2,"send",send) as {id:string};
+    assert.deepEqual(await call(2,"send",send),root);
+    const target={room,id:root.id};
+    const signals=(person:number)=>as(person,tx=>tx.query("select room from public.messenger_signals"));
+    assert.equal((await signals(3)).rows.length,1);
+    for(const person of [4,6,7,8]){
+      await denied(call(person,"history",{room}));
+      await denied(call(person,"download",target));
+      assert.equal((await signals(person)).rows.length,0);
+    }
+    assert.deepEqual(await call(3,"download",target),{format:"pdf",data:send.data});
+    const unread=async()=> (await call(3,"rooms") as {id:string,unread:number}[]).find(x=>x.id===room)?.unread;
+    assert.equal(await unread(),1);
+    await call(3,"seen",target);
+    assert.equal(await unread(),0);
+    await call(3,"react",{...target,reaction:"thanks"});
+    await call(3,"send",{room,nonce:id(91),body:"Thank you",reply:root.id});
+    await denied(call(3,"edit",{...target,body:"Changed"}));
+    await call(2,"edit",{...target,body:"Updated"});
+    await call(3,"report",target);
+    await call(2,"pin",{...target,value:true});
+    const history=await call(2,"history",{room}) as {reply:string,reactions:object,reported:boolean}[];
+    assert.equal(history[0].reply,root.id);
+    assert.deepEqual(history[1].reactions,{thanks:1});
+    assert.equal(history[1].reported,true);
+    await call(1,"remove",target);
+    await denied(call(3,"download",target));
+    const family={parent:id(6),student:id(3),staff:id(2)};
+    await denied(call(6,"family",family));
+    await denied(call(1,"family",{...family,staff:id(8)}));
+    const pair=await call(1,"family",family) as {room:string};
+    const sent=await call(6,"send",{...pair,nonce:id(92),body:"When is the meeting?"}) as {id:string};
+    const flagged={...pair,id:sent.id};
+    await denied(call(1,"remove",flagged));
+    await call(6,"report",flagged);
+    await denied(call(2,"reports"));
+    assert.match(JSON.stringify(await call(1,"reports")),/When is the meeting/);
+    await call(1,"resolve",flagged);
+    await denied(call(1,"remove",flagged));
+    await call(2,"history",pair);
+    await denied(call(3,"history",pair));
+    await denied(call(1,"history",pair));
+    const staff=await call(1,"staff") as object;
+    await call(8,"history",staff);
+    await denied(call(6,"history",staff));
+    await denied(call(7,"history",staff));
+    await denied(call(3,"send",{room:divisionB,body:"Wrong division",nonce:id(93)}));
+    await denied(call(7,"send",{room:school,body:"Wrong school",nonce:id(94)}));
+    await denied(call(3,"download",target));
+    await denied(call(3,"send",{room:school,body:"Restricted",nonce:id(95)}));
+    await denied(call(1,"family",{...family,student:id(4)}));
+    await denied(call(1,"family",{...family,staff:id(4)}));
+    await call(3,"preferences",{room,notify:false,push:false});
+    await call(2,"send",{room,body:"New reminder",nonce:id(96)});
+    const muted=(await call(3,"rooms") as {id:string; unread:number; notification:string|null}[]).find(x=>x.id===room);
+    assert.equal(muted?.unread,1);
+    assert.equal(muted?.notification,null);
+  });
   assert.deepEqual(new Set((await groups(3)).map(item=>item.id)),new Set([divisionA,shared,biology,school]));
   assert.deepEqual(new Set((await groups(4)).map(item=>item.id)),new Set([divisionB,shared,school]));
   await denied(feed(5,shared)); await denied(feed(7,shared)); await denied(feed(6,shared));

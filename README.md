@@ -1,5 +1,11 @@
 # Jai-Hind-School
 
+## Batch 9.3 · School Messenger
+
+Run `npm ci` and `npm run dev`, then open [the fictional Messenger](http://localhost:3000/demo/messenger). Switch between English, मराठी and हिन्दी. The demo keeps conversations in memory and resets on reload or language change. [Desktop](docs/screenshots/messenger-mr-desktop.png) and [mobile](docs/screenshots/messenger-mr-mobile.png) Marathi captures use fictional records.
+
+Signed-in users can open **School Messenger** from the school workspace or community page. This requires the existing school configuration and migrations through `202612100007_messenger.sql`. Review the [Messenger guide](docs/messenger.md) before enabling live access. It covers verified membership, privacy, attachment limits, Realtime and polling, and rollout checks. Push delivery is unavailable.
+
 Original repository by Pratham Patil.
 
 ## Jai Hind Learning
@@ -194,7 +200,7 @@ Batch 9 verification used fictional records and local mocks only; no hosted Supa
 
 The original interface now uses an emerald, navy and neutral design system with clearer card hierarchy, stronger keyboard focus, and layouts tuned for narrow phones through desktop. Fictional role dashboards have responsive desktop sidebars and mobile bottom navigation with an accessible **More** menu. School-account pages also provide a compact mobile navigation bar; their existing Supabase session, role checks and RLS-backed queries remain unchanged.
 
-Student, teacher, parent and administrator dashboards provide role-specific shortcuts, existing learning and operations views, and an attendance summary calculated from the fictional attendance records. Empty attendance remains explicit rather than defaulting to a percentage. Notification shortcuts open the existing school-life notification center; school messaging and resources link to the current roster-based community. Student direct messages remain unavailable, and the community has no real-time delivery. Planned examination extensions, rewards, formal report cards and fee management are visibly labelled as not yet available.
+Student, teacher, parent and administrator dashboards provide role-specific shortcuts, existing learning and operations views, and an attendance summary calculated from the fictional attendance records. Empty attendance remains explicit rather than defaulting to a percentage. Notification shortcuts open the existing school-life notification center; school messaging and resources link to the current roster-based community. Community discussions and anonymous questions stay separate from Messenger. Open School Messenger from the community page for roster-based chat. Student direct messages remain unavailable. Planned examination extensions, rewards, formal report cards and fee management are visibly labelled as not yet available.
 
 The landing page keeps its original creator credit, About page, SEO metadata, PWA behavior and non-endorsement wording. Existing English, Marathi and Hindi navigation, fictional-versus-authenticated separation, and the service worker's generic offline-only cache boundary are preserved. No school records, database policies, credentials or hosted services were changed.
 

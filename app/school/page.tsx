@@ -103,7 +103,7 @@ export default async function SchoolPage({ searchParams }: {
       <header className="workspace-heading"><p className="eyebrow uppercase">{profile.role} · School account</p><h1>Welcome, {profile.display_name}</h1><p>School records are shared only with authorized accounts.</p></header>
       <nav className="tab-row school-navigation" aria-label="School workspace">
         <a className="button secondary" href="#classes">Classrooms</a>
-        <Link className="button secondary" href="/school/community">School community and calendar</Link>
+        <Link className="button primary" href="/school/messenger">School Messenger</Link><Link className="button secondary" href="/school/community">School community and calendar</Link>
         {!admin && <Link className="button secondary" href="/school/secretary">{staff ? "Classroom Secretary" : student ? "Homework and revision" : "Homework and progress reports"}</Link>}
         <a className="button secondary" href="#assignments">Assignments</a>
         <a className="button secondary" href="#announcements">Announcements</a>
@@ -203,7 +203,7 @@ export default async function SchoolPage({ searchParams }: {
         <a href="#attendance"><CalendarCheck2 size={18} aria-hidden="true" /><span>Attendance</span></a>
         <a href="#progress"><ChartNoAxesCombined size={18} aria-hidden="true" /><span>Progress</span></a>
       </>}
-      <Link href="/school/community"><MessageSquare size={18} aria-hidden="true" /><span>Messages</span></Link>
+      <Link href="/school/messenger"><MessageSquare size={18} aria-hidden="true" /><span>Messages</span></Link>
     </nav>
   </div>;
 }

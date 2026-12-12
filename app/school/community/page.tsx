@@ -18,7 +18,7 @@ export default async function CommunityPage() {
     <Brand /><Link className="button secondary" href="/school">School workspace</Link>
   </div></header><main id="main" className="page-width demo-page workspace-stack">
     <header className="workspace-heading"><p className="eyebrow">PRIVATE SCHOOL WORKSPACE</p><h1>School community</h1>
-      <p>Academic channels and approved resources for {profile.display_name}.</p></header>
+      <p>Academic channels and approved resources for {profile.display_name}.</p><Link className="button primary" href="/school/messenger">School Messenger</Link></header>
     {(classrooms?.error || offers?.error) && <p role="alert">Roster options could not load. Apply the current migrations and try again.</p>}
     <CommunityWorkspace key={profile.id} account={{ role: profile.role, name: profile.display_name }} offers={offers?.data ?? []}
       divisions={(classrooms?.data ?? []).map(row => ({ id:row.id,grade:row.grade,label:row.division || row.name }))}
