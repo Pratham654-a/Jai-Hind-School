@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Building2, CalendarCheck2, ChartNoAxesCombined, ClipboardList, Home, MessageSquare, ShieldCheck } from "lucide-react";
 import { SchoolAcademic, type SchoolAttempt, type SchoolBookmark, type SchoolEnrollment, type SchoolMock, type SchoolTeaching } from "./academic";
 import type { Combination } from "@/lib/academic";
 import type { CommunityEvent } from "@/lib/community";
@@ -100,7 +101,7 @@ export default async function SchoolPage({ searchParams }: {
     <header className="site-header"><div className="page-width topbar"><Brand /><div className="header-actions"><Link href="/demo" className="button secondary">Fictional demo</Link><form action={signOut}><button className="button secondary">Sign out</button></form></div></div></header>
     <main id="main" className="page-width demo-page workspace-stack">
       <header className="workspace-heading"><p className="eyebrow uppercase">{profile.role} · School account</p><h1>Welcome, {profile.display_name}</h1><p>School records are shared only with authorized accounts.</p></header>
-      <nav className="tab-row" aria-label="School workspace">
+      <nav className="tab-row school-navigation" aria-label="School workspace">
         <a className="button secondary" href="#classes">Classrooms</a>
         <Link className="button secondary" href="/school/community">School community and calendar</Link>
         {!admin && <Link className="button secondary" href="/school/secretary">{staff ? "Classroom Secretary" : student ? "Homework and revision" : "Homework and progress reports"}</Link>}
@@ -191,6 +192,19 @@ export default async function SchoolPage({ searchParams }: {
         <Tutor key={`${grade}:${subject}:${topic}`} grade={grade} subject={subject} topic={topic} locale={locale} liveAvailable={liveTutorAvailable()} schoolSession />
       </section>}
     </main>
+    <nav className="school-mobile-nav" aria-label="Primary school navigation">
+      <a href="#classes"><Home size={18} aria-hidden="true" /><span>Overview</span></a>
+      {admin ? <>
+        <a href="#attendance"><CalendarCheck2 size={18} aria-hidden="true" /><span>Attendance</span></a>
+        <a href="#school-admin"><Building2 size={18} aria-hidden="true" /><span>School admin</span></a>
+        <a href="#usage"><ShieldCheck size={18} aria-hidden="true" /><span>Audit</span></a>
+      </> : <>
+        <a href="#assignments"><ClipboardList size={18} aria-hidden="true" /><span>Assignments</span></a>
+        <a href="#attendance"><CalendarCheck2 size={18} aria-hidden="true" /><span>Attendance</span></a>
+        <a href="#progress"><ChartNoAxesCombined size={18} aria-hidden="true" /><span>Progress</span></a>
+      </>}
+      <Link href="/school/community"><MessageSquare size={18} aria-hidden="true" /><span>Messages</span></Link>
+    </nav>
   </div>;
 }
 

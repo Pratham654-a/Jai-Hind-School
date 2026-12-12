@@ -157,8 +157,18 @@ export function Directory({ school, update, teacher = false }: { school: School;
   </div>;
 }
 
-export function SchoolLife({ school, role, grade, update }: { school: School; role: Role; grade: Grade; update: Update<School> }) {
-  const [section, setSection] = useState<"announcements" | "calendar" | "timetable" | "notifications">("announcements");
+export function SchoolLife({ school, role, grade, update, initialSection = "announcements", section: selectedSection, onSectionChange }: {
+  school: School; role: Role; grade: Grade; update: Update<School>;
+  initialSection?: "announcements" | "calendar" | "timetable" | "notifications";
+  section?: "announcements" | "calendar" | "timetable" | "notifications";
+  onSectionChange?: (section: "announcements" | "calendar" | "timetable" | "notifications") => void;
+}) {
+  const [internalSection, setInternalSection] = useState(initialSection);
+  const section = selectedSection ?? internalSection;
+  const setSection = (next: typeof section) => {
+    setInternalSection(next);
+    onSectionChange?.(next);
+  };
   const [seen, setSeen] = useDemoStore<string[]>(`notifications:${role}`, []);
   const [month, setMonth] = useState(() => new Date());
   const canPublish = role === "admin" || role === "teacher";
